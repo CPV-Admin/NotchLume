@@ -1,0 +1,1742 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NotchLume — o notch do teu MacBook, finalmente útil</title>
+<meta name="description" content="App nativa para macOS que transforma o notch num painel vivo: música com letras, volume, fones, partilha de ficheiros com o Android e desbloqueio com o rosto. Código aberto.">
+<meta property="og:title" content="NotchLume">
+<meta property="og:description" content="O notch do teu MacBook, finalmente útil. Código aberto, só Apple Silicon.">
+<meta name="theme-color" content="#05060a">
+<link rel="canonical" href="https://notchlume.vercel.app/">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NotchLume">
+<meta property="og:locale" content="pt_PT">
+<meta property="og:url" content="https://notchlume.vercel.app/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="NotchLume — o notch do teu MacBook, finalmente útil">
+<meta name="twitter:description" content="App nativa e de código aberto para macOS: música com letras, volume, Sistema, partilha com o Android e desbloqueio com o rosto.">
+<!-- Google Search Console: cola aqui a etiqueta de verificação, se escolheres o método "Etiqueta HTML":
+<meta name="google-site-verification" content="O-TEU-CODIGO"> -->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"NotchLume","applicationCategory":"UtilitiesApplication","operatingSystem":"macOS 14 ou superior (Apple Silicon)","description":"App nativa para macOS que transforma o notch do MacBook num painel vivo: música com letras, volume, Sistema, fones, partilha de ficheiros com o Android e desbloqueio com o rosto.","inLanguage":"pt-PT","license":"https://www.apache.org/licenses/LICENSE-2.0","url":"https://notchlume.vercel.app/","downloadUrl":"https://github.com/CPV-Admin/NotchLume/releases/latest","codeRepository":"https://github.com/CPV-Admin/NotchLume","author":{"@type":"Person","name":"Gui"},"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%238e9bff'/%3E%3Cpath d='M5 0h22v8q0 6-6 6H11q-6 0-6-6Z'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#05060a;--fg:#f3f4f8;--dim:#9aa0b4;--card:#0d0f17;--line:#1b1f2e;--a:#8e9bff;--b:#5ee0ff;--g:#52e0a0;--r:#ff6b6b}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+nav{position:sticky;top:0;z-index:20;backdrop-filter:blur(18px);background:rgba(5,6,10,.7);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:58px}
+.logo{font-weight:800;letter-spacing:-.02em;display:flex;gap:10px;align-items:center;text-decoration:none}
+.logo i{width:26px;height:16px;border-radius:0 0 9px 9px;background:#000;border:1px solid #2a2f45;box-shadow:0 0 14px #8e9bff55}
+nav ul{display:flex;gap:24px;list-style:none;font-size:14px;color:var(--dim)}
+nav a{text-decoration:none}nav ul a:hover{color:#fff}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border-radius:999px;font-weight:650;text-decoration:none;border:1px solid var(--line);background:#11141f;transition:.2s}
+.btn:hover{transform:translateY(-1px);border-color:#34406a}
+.btn.p{background:linear-gradient(135deg,var(--a),var(--b));color:#06070c;border:0;box-shadow:0 10px 40px -10px #8e9bff99}
+.hero{text-align:center;padding:84px 0 20px;position:relative}
+.hero:before{content:"";position:absolute;inset:-200px 0 auto;height:700px;background:radial-gradient(60% 60% at 50% 0,#4a55c040,transparent 70%);pointer-events:none}
+.pill{display:inline-block;padding:6px 14px;border:1px solid var(--line);border-radius:999px;font-size:13px;color:var(--dim);background:#0b0d15}
+h1{font-size:clamp(40px,7vw,78px);line-height:1.02;letter-spacing:-.04em;margin:22px auto 18px;max-width:900px;font-weight:800}
+h1 span{background:linear-gradient(120deg,#fff,var(--a) 50%,var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--dim);font-size:19px;max-width:640px;margin:0 auto 32px}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.note{margin-top:14px;font-size:13px;color:var(--dim)}
+
+/* MacBook XDR */
+.mac{margin:56px auto 0;max-width:940px;perspective:1600px}
+.lid{position:relative;border-radius:22px 22px 6px 6px;padding:14px;background:linear-gradient(#2a2d3a,#14161f);border:1px solid #343a52;box-shadow:0 60px 120px -30px #000,0 0 120px -20px #5663d655}
+.screen{position:relative;aspect-ratio:16/10.2;border-radius:10px;overflow:hidden;background:
+ radial-gradient(70% 90% at 20% 10%,#6a5cff 0,transparent 55%),radial-gradient(60% 80% at 85% 20%,#00c2ff 0,transparent 50%),radial-gradient(80% 90% at 50% 110%,#ff5fa2 0,transparent 55%),#0a0b18}
+.screen:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,#ffffff1c 0,transparent 30%);pointer-events:none}
+.menubar{position:absolute;inset:0 0 auto;height:26px;background:#0000002e;backdrop-filter:blur(10px);display:flex;justify-content:space-between;align-items:center;padding:0 14px;font-size:11px;color:#fffd}
+.base{height:14px;margin:0 max(-4%, -23px);border-radius:0 0 18px 18px;background:linear-gradient(#3a3e50,#171923);position:relative}
+.base:after{content:"";position:absolute;left:50%;top:0;width:16%;height:6px;transform:translateX(-50%);border-radius:0 0 10px 10px;background:#0c0d14}
+/* Demonstração */
+html{scroll-padding-top:72px}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--b);outline-offset:3px}
+.mac{--peach:#ffb18a;--gold:#ffda50;--accent:var(--peach);--bar:42px;--wide:min(94%,660px);--rim:26px;margin-top:38px;line-height:1.28}
+.symbols{position:absolute;width:0;height:0}
+.mac button{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;background:none;padding:0;border:none;color:inherit;font:inherit;font-weight:600;touch-action:manipulation;transition:background .18s,color .18s,transform .18s}
+.mac button:active{transform:scale(.94)}
+.icon{width:1.22em;height:1.22em;flex:none;vertical-align:-.22em;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#dots{display:inline-flex;max-width:100%;margin-bottom:20px;padding:4px;gap:3px;background:#0d0f18;border:1px solid #25283b;border-radius:99px;color:#b1b8cf;font-size:14px}
+#dots button{border-radius:99px;padding:0 18px;min-height:40px}
+.mac button:hover{background:#ffffff17;color:white}
+#dots [aria-pressed=true]{color:white;background:linear-gradient(115deg,#353959,#1c344b);box-shadow:inset 0 0 0 1px #959dff59}
+#dots [aria-pressed=true] svg{color:#a7dfff}
+.screen{width:100%;isolation:isolate;min-height:430px;container-type:inline-size}
+.screen:after{z-index:-1}
+.wall{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+.menubar{height:32px}
+#notch{position:absolute;z-index:2;left:50%;top:0;transform:translateX(-50%);width:17%;min-width:76px;height:32px;background:#030305;border-radius:0 0 12px 12px;color:white;box-shadow:0 8px 26px #05051c55;transition:width .36s cubic-bezier(.27,.96,.46,1),height .36s cubic-bezier(.27,.96,.46,1),border-radius .36s;overflow:hidden;font-size:14px;font-weight:500;line-height:1.3}
+#notch.open{width:var(--wide);border-radius:0 0 var(--rim) var(--rim);background:linear-gradient(170deg,#07070afc,#141216fa 64%,#271e22fa);box-shadow:0 18px 56px #05051c77,inset 0 -1px #ffffff20;transition-timing-function:cubic-bezier(.26,1.19,.44,1);transition-duration:.42s}
+#notch.small{width:min(94%,412px);height:var(--bar)}
+#expanded{position:absolute;width:min(94cqw,660px);left:50%;transform:translateX(-50%)}
+#expanded,#compact,.view,.badge{animation:appear .32s ease-out}
+@keyframes appear{from{opacity:0;scale:.96}to{opacity:1;scale:1}}
+#cut{position:absolute;left:50%;translate:-50%;width:17cqw;min-width:64px;top:0;height:32px;background:#000;border-radius:0 0 10px 10px;z-index:1}
+#cut svg{opacity:0}
+#cut:hover svg,#cut:focus-visible svg{opacity:.7}
+#notch :focus-visible{outline-offset:-2px}
+.toolbar,.toolbar>div,.spread,.transport,.channel,#compact,#mini,#miniVolume,#hud,#controls,#level,.badge{display:flex;align-items:center}
+.toolbar,.spread{justify-content:space-between}
+.toolbar{height:var(--bar);padding:0 14px;font-size:16px}
+.toolbar button,.toolbar span{display:grid;place-items:center;width:37px;height:30px;border-radius:20px;color:#dedddf}
+.toolbar button[aria-pressed=true]{background:#ffffff21;color:var(--accent)}
+.view{padding:16px 26px 22px}
+#music{padding:11px 22px 16px}
+.song{display:grid;grid-template-columns:39% 61%;align-items:center;margin-bottom:8px}
+.cover{display:block;width:94px;height:94px;border:6px solid #fff4e6;border-radius:15px;margin:0 auto 10px;box-shadow:0 2px 24px #ff967a40;overflow:hidden}
+.song strong{font-size:18px;font-weight:800;letter-spacing:-.02em}
+#artist{color:#d5cfd2;margin-top:2px}
+.eq{display:inline-flex;gap:2px;align-items:center;height:16px;vertical-align:middle}
+.eq i{height:5px;width:3px;border-radius:4px;background:var(--accent);box-shadow:0 0 6px #ffb18a55}
+.playing .eq i{animation:pulse .56s ease-in-out infinite alternate}
+.eq i:nth-child(2n){animation-delay:-.32s}.eq i:nth-child(3){animation-delay:-.5s}.eq i:last-child{animation-delay:-.15s}
+@keyframes pulse{to{height:16px}}
+#lyrics{border-left:1px solid #ffffff20;align-self:stretch;display:grid;align-content:center;gap:10px;padding:0 4px 0 14px;font-size:15px;font-weight:650;color:#cbc6c8;text-wrap:balance}
+#lyrics strong{color:var(--accent);text-shadow:0 0 16px #ff956444}
+#lyrics.changed strong{animation:line .32s ease-out}
+@keyframes line{from{opacity:.45;transform:translateY(6px)}}
+.mac input{--size:7px;display:block;width:100%;height:24px;appearance:none;background:transparent;cursor:pointer;margin:0;accent-color:var(--accent)}
+.mac input::-webkit-slider-runnable-track{height:var(--size);background:linear-gradient(to right,var(--accent) var(--level),#ffffff36 var(--level));border-radius:20px}
+.mac input::-webkit-slider-thumb{appearance:none;width:var(--size);height:var(--size);border-radius:50%;background:transparent}
+.mac input:hover::-webkit-slider-thumb,.mac input:focus-visible::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.mac input::-moz-range-track{height:var(--size);background:linear-gradient(to right,var(--accent) var(--level),#ffffff36 var(--level));border-radius:20px}
+.mac input::-moz-range-thumb{width:var(--size);height:var(--size);border:0;background:transparent}
+#seek{--size:13px}
+.times{color:#cec9cd;font-size:12px;font-variant-numeric:tabular-nums}
+.transport{justify-content:center;position:relative;gap:5px;margin-top:-3px}
+.transport button{width:42px;height:42px;font-size:18px;border-radius:50%}
+.transport button[aria-pressed=true]{color:var(--accent);background:#ffffff18}
+.transport [data-action=prev],.transport [data-action=next]{color:var(--accent);font-size:21px}
+[data-action=prev] svg,.down svg{transform:rotate(180deg)}
+#play,#mini [data-action=play]{background:var(--accent);color:#110e11;border-radius:50%;box-shadow:0 0 15px #ff95644a}
+#play{width:46px;height:46px;margin:0 5px}
+.source{position:absolute;left:0;background:linear-gradient(#ff6579,#e70942);border-radius:50%;padding:5px;font-size:12px}
+.output{position:absolute;right:0}
+#sound,#system{font-size:13px;min-height:215px}
+.label{display:inline-flex;align-items:center;gap:6px;text-transform:uppercase;letter-spacing:.11em;font-weight:800!important;font-size:12px!important}
+.channel{margin-top:16px;gap:10px;text-align:left;font-weight:650}
+.channel button{color:var(--accent);font-size:18px;width:32px;height:34px;border-radius:10px}
+.channel label{flex:1}
+output{float:right;color:var(--accent)}
+#quiet,#activeApp{border-top:1px solid #ffffff1c}
+#quiet{display:grid;justify-items:center;gap:4px;padding-top:12px;color:#c3bdc1}
+#quiet svg{font-size:18px}
+#quiet b{color:#eee;font-size:14px}
+#activeApp{padding-top:12px;margin:0;height:74px}
+.mac .chip{font-size:13px;background:#ffffff1a;border-radius:25px;padding:9px 16px;margin-top:14px}
+#system{display:grid;grid-template-columns:54% 46%;text-align:left;padding-bottom:30px}
+#system>div:first-child{padding-right:20px}
+#system>div+div{padding-left:20px;border-left:1px solid #ffffff20}
+#gauges{display:flex;justify-content:space-between;text-align:center;margin-top:15px;font-weight:800;letter-spacing:.06em}
+.ring{position:relative;width:min(7.5cqw,65px);margin-bottom:6px;aspect-ratio:1;display:grid;place-items:center;font-size:16px;letter-spacing:0}
+.ring svg{position:absolute;width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:6;stroke-linecap:round}
+#gauges small{display:block;color:#dbd3d5;letter-spacing:0;font-weight:500;white-space:nowrap;margin-top:3px}
+.tabs{display:flex;gap:14px;margin-bottom:9px}
+.tabs button{color:#aaa4a6;min-height:28px;margin-top:-6px;border-radius:6px}
+.tabs [aria-pressed=true]{color:white}
+#storage{font-size:12px;color:#d4cbce}
+#storage b{font-size:13px;color:white}
+#storage b+b{color:var(--gold)}
+.meter{height:8px;border-radius:20px;background:#ffffff22;margin:7px 0;overflow:hidden}
+.meter:before{content:"";display:block;width:var(--level);height:100%;border-radius:inherit;background:var(--gold)}
+#apps .meter{height:4px;margin:3px 0 7px 24px}
+#apps .meter:before,#miniVolume .meter:before{background:var(--accent)}
+#apps svg{margin-right:5px;color:var(--accent)}
+#apps .spread>span+span{color:#c7c3ca;font-size:12px}
+#share{min-height:180px}
+#share>svg{color:var(--b);font-size:30px}
+#share h3{margin:8px}
+#file{color:#d0cedd}
+#accept{background:#fff;color:#111}
+#mini,#miniVolume,#compact,#miniStatus{width:100%;height:100%;padding:0 6px}
+#miniStatus{display:flex;align-items:center;justify-content:space-between;font-size:13px}
+#miniStatus svg{color:var(--accent)}
+#mini button{width:32px;height:32px;color:var(--accent);border-radius:50%}
+#mini .cover{width:24px;height:24px;margin:0;border-radius:50%;border:2px solid white;outline:2px solid var(--accent);outline-offset:2px}
+#mini [data-action=prev]{margin-left:auto}
+#mini [data-action=play]{height:26px;width:26px;font-size:12px}
+#miniVolume .meter{width:12%;height:5px;margin:0 10px 0 auto}
+#hud{position:absolute;top:calc(var(--bar) - 6px);left:50%;translate:-50%;padding:0 22px;gap:18px;width:min(80%,335px);height:70px;font-size:23px;background:#c9b9ae48;backdrop-filter:blur(20px);border-radius:80px;border:1px solid #ffffff40;box-shadow:0 4px 12px #0005,inset 0 1px 2px #fff3;pointer-events:none;animation:appear .2s}
+#hud .meter{flex:1;height:6px;mask:repeating-linear-gradient(90deg,black 0 calc(6.25% - 1px),transparent calc(6.25% - 1px) 6.25%)}
+#hud .meter:before{background:#fff}
+#controls{position:absolute;z-index:4;bottom:6%;left:50%;translate:-50%;padding:4px;gap:4px;border-radius:60px;background:#0c0b22b8;border:1px solid #ffffff40;box-shadow:0 6px 25px #0e05274d;backdrop-filter:blur(24px);font-size:13px;white-space:nowrap}
+#controls button{height:36px;border-radius:99px;padding:0 13px}
+#level{padding-right:14px;border-right:1px solid #fff3;--accent:#fff}
+#volume{width:105px;--size:5px}
+#percent{width:40px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+.caption{position:relative;margin-top:19px;color:var(--dim);font-size:14px;min-height:36px;line-height:1.5}
+
+section{padding:96px 0}
+h2{font-size:clamp(30px,4.4vw,48px);letter-spacing:-.03em;line-height:1.1;margin-bottom:14px}
+.sub{color:var(--dim);max-width:620px;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;margin-top:44px}
+.card{background:linear-gradient(180deg,#0f1220,#0a0c15);border:1px solid var(--line);border-radius:20px;padding:26px;transition:.25s}
+.card:hover{border-color:#37406a;transform:translateY(-3px)}
+.card .ic{font-size:26px;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:#161a2b;margin-bottom:14px}
+.card h3{font-size:19px;margin-bottom:6px;letter-spacing:-.01em}.card p{color:var(--dim);font-size:15px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
+@media(max-width:820px){.split{grid-template-columns:1fr}nav ul{display:none}}
+.list{list-style:none;display:grid;gap:12px;margin-top:22px}.list li{padding-left:28px;position:relative;color:#cfd3e3}.list li:before{content:"✓";position:absolute;left:0;color:var(--g);font-weight:800}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:28px}
+code,pre{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+pre{background:#080a11;border:1px solid var(--line);border-radius:14px;padding:16px;overflow:auto;font-size:13.5px;color:#cfe;margin-top:14px}
+.warn{border-color:#5a4a1f;background:#14110a}
+.warn b{color:#ffcf5e}
+table{width:100%;border-collapse:collapse;margin-top:18px;font-size:15px}td,th{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line)}th{color:var(--dim);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.06em}
+details{border-bottom:1px solid var(--line);padding:18px 0}summary{cursor:pointer;font-weight:650;font-size:17px}details p{color:var(--dim);margin-top:10px}
+footer{border-top:1px solid var(--line);padding:40px 0 60px;color:var(--dim);font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.reveal{opacity:0;transform:translateY(18px);transition:.7s}.reveal.in{opacity:1;transform:none}
+/* Ecrã bloqueado */
+.screen{--face-width:min(96cqw,clamp(314px,40cqw,378px));--face-height:clamp(86px,10cqw,94px)}
+#lock{position:absolute;inset:0;background:#08071999;backdrop-filter:blur(6px);animation:appear .38s}
+.clock{position:absolute;top:calc(var(--face-height) + 10px);width:100%;font-size:clamp(54px,9cqw,86px);font-weight:800;letter-spacing:-.055em;line-height:1;color:#ffffffda;text-shadow:0 2px 6px #0003}
+#light{position:absolute;inset:calc(var(--face-height) + 7px) min(8.3cqw,76px) min(8.3cqw,76px);border-radius:5cqw;box-shadow:0 0 0 100vmax #e5eeff,inset 0 0 24px #e5eeff40;opacity:0;transition:opacity 1.1s,box-shadow 1.5s}
+#lock.lit #light{opacity:.82}
+#lock.warm #light{opacity:.98;box-shadow:0 0 0 100vmax #fff7ea,inset 0 0 24px #ffdfa530}
+#notch.face{width:var(--face-width);height:var(--face-height);border-radius:0 0 12px 12px;background:#08080d;box-shadow:0 2px 9px #8e84ff52;transition-duration:.42s;transition-timing-function:cubic-bezier(.27,1.1,.42,1)}
+#notch.face.confirmed{height:27px;border-radius:0 0 9px 9px}
+#facePanel{position:absolute;top:0;left:50%;translate:-50%;width:var(--face-width);font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif}
+.faceHeader{height:27px;display:flex;align-items:center;padding-left:10px;gap:5px;font-size:11px;font-weight:750}
+.faceHeader:after{content:"";position:absolute;top:0;left:50%;translate:-50%;width:min(36%,calc(100% - 222px));height:26px;background:#000;border-radius:0 0 7px 7px}
+.faceHeader:before{content:"";position:absolute;top:9px;left:56%;width:5px;height:5px;border-radius:50%;background:#20e652;box-shadow:0 0 4px #00ff5666;z-index:1}
+.faceHeader svg{color:#9588ff}
+.faceHeader b{display:none}
+.confirmed .faceHeader svg,.confirmed .faceHeader:before{display:none}
+.confirmed .faceHeader b{display:grid;place-items:center;width:14px;height:14px;border-radius:50%;background:#39dd78;color:#061509;animation:appear .24s}
+.badge{height:calc(var(--face-height) - 27px);justify-content:center;gap:11px;text-align:left;padding-bottom:7px;transition:opacity .15s}
+.confirmed .badge{opacity:0}
+#instruction{max-width:184px;font-size:13px;font-weight:800;line-height:1.2;background:linear-gradient(110deg,white 15%,#b1aaff);background-clip:text;color:transparent}
+.circle{width:calc(var(--face-height) - 35px);aspect-ratio:1;border-radius:50%;background:conic-gradient(transparent 0 32%,#25dbff 35%,#58aeff 64%,#df69ff 96%,transparent);padding:3px}
+#portrait{height:100%;border-radius:50%;background:#130b31 url(avatar.png) 0 0/200% 200%;transition:transform .43s cubic-bezier(.22,.84,.38,1.12)}
+#instruction.smile{background:none;color:#eeeaff}
+#portrait.tilt{transform:rotate(-19deg)}
+@container (max-width:330px){
+  .faceHeader{font-size:10px;padding-left:5px;gap:3px}
+  .faceHeader:after{width:29%}
+  #instruction{font-size:12px;max-width:170px}
+}
+#lock:not([hidden])+#controls{bottom:15%}
+.split>*,.grid>*,.panel{min-width:0}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr))}
+@media(max-width:950px){
+  .menubar span{font-size:0}.menubar b,.menubar span+span{font-size:10px}
+  .menubar{padding:0 7px}
+}
+@media(max-width:820px){
+  nav .wrap{flex-wrap:wrap;height:auto;padding-top:7px}
+  nav .btn{font-size:13px;padding:6px 12px}
+  nav ul{display:flex;order:3;justify-content:center;gap:5vw;width:100%;padding:0;font-size:13px}
+  nav ul a{display:block;padding:9px 0}
+  html{scroll-padding-top:92px}
+  .hero{padding-top:48px}
+  .menubar{display:none}
+  .lid{padding:9px}
+  .base{margin:0 -2%}
+  #dots button{padding:0 12px}
+  #controls{bottom:4%}
+  .toolbar{padding:0 10px}
+  .toolbar button,.toolbar span{width:34px}
+  #system{padding:16px}
+  #system>div:first-child{padding-right:12px}
+  #system>div+div{padding-left:12px}
+  #gauges small{font-size:10px}
+  .ring{width:7.8cqw}
+}
+@media(max-width:700px){
+  .hero .wrap{padding:0 12px}
+  .hero .lead{font-size:16px;padding:0 9px;margin-bottom:22px}
+  .mac{margin-top:28px;--rim:20px}
+  .note{padding:0 14px}
+  #dots{display:grid;grid-template-columns:repeat(5,1fr);margin:0 auto 15px;border-radius:20px;gap:0;max-width:440px;font-size:12px}
+  #dots button{padding:7px 0;flex-direction:column;border-radius:16px;gap:4px}
+  #dots svg{font-size:16px}
+  .lid{padding:6px;border-radius:16px 16px 4px 4px}
+  .base{height:10px;margin-inline:max(-2%, -11px)}
+  .toolbar button,.toolbar span{width:7.2cqw;height:34px}
+  .toolbar span{display:none}
+  .toolbar button{width:clamp(32px,11cqw,44px)}
+  .toolbar{padding:0 6px}
+  #system{display:block;padding:8px 18px 16px}
+  #system>div:first-child{padding:0}
+  #system>div+div{padding:14px 0 0;margin-top:12px;border-top:1px solid #ffffff20;border-left:0;min-height:171px}
+  .ring{width:min(15cqw,64px);font-size:14px}
+  #gauges{margin-top:9px}
+  #gauges small{font-size:11px}
+  #sound{padding:12px 16px}
+  #sound .spread{flex-direction:column;gap:8px}
+  #sound .chip,.mac #choices button{min-height:40px}
+  .screen{min-height:458px}
+  #music{padding:8px 12px 16px}
+  .song strong{font-size:16px}
+  #lyrics{font-size:13px;padding:0 0 0 8px;gap:6px}
+  #artist{font-size:12px}
+  .cover{width:75px;height:75px}
+  .song{min-height:146px}
+  #controls{font-size:12px}
+  #volume{width:20cqw}
+  #controls button{padding:0 10px;height:38px}
+  #level{padding-right:7px}
+  .transport{gap:1px;margin-top:3px}
+  .transport button{width:34px;font-size:15px}
+  .transport [data-action=prev],.transport [data-action=next]{font-size:17px}
+  #play{width:40px;height:40px;margin:0 3px}
+  #mini [data-action=next],#mini [data-action=prev]{width:28px}
+  #hud{height:50px;font-size:18px}
+  .panel{padding:18px}
+  section{padding:62px 0}
+  .split{gap:26px}
+  .cta{gap:8px}
+  .cta .btn{font-size:14px;padding:11px 14px}
+}
+@media(max-width:480px){
+  nav ul{gap:0;justify-content:space-between;font-size:12px}
+  .wrap{padding:0 15px}
+  h1{font-size:clamp(32px,8.85vw,42px);text-wrap:balance}
+  .pill{font-size:12px;padding:5px 10px}
+  .hero{padding-top:32px}
+  .song{display:block}
+  .song>div:first-child{display:grid;grid-template-columns:auto 1fr;align-items:end;text-align:left;column-gap:12px;width:fit-content;margin:auto}
+  .cover{grid-row:span 2;width:61px;height:61px;border:4px solid #fff3e0;border-radius:10px;margin:0}
+  #artist{align-self:start}
+  #lyrics{border:0;border-top:1px solid #fff2;margin-top:12px;padding:7px 0 0;min-height:100px}
+  #lyrics strong{font-size:15px}
+  #seek{--size:9px}
+  .source{font-size:10px;padding:3px}
+  #dots{font-size:11px}
+  #system{padding-inline:12px}
+  #storage b{font-size:12px}
+  #controls button{padding:0 8px}
+  #percent{width:36px}
+  .times{font-size:11px}
+  .caption{font-size:13px}
+}
+@media(max-width:365px){
+  .cta .btn{padding:10px 11px;font-size:13px}
+  .source{display:none}
+  .transport{padding-right:24px}
+  .transport button{width:32px}
+  #storage{font-size:11px}
+  #mini [data-action=next],#mini [data-action=prev]{width:24px}
+  #cut{min-width:60px}
+  .tabs{gap:10px}
+  .label{font-size:11px!important}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+/* Hoje, Encomendas e energia */
+#dots button{padding-inline:13px}
+#today{display:grid;grid-template-columns:24% 41% 35%;padding:8px 18px 19px;text-align:left;font-size:13px;color:#aca8a9;font-weight:650;line-height:1.35;--accent:var(--day-accent,#bd9179)}
+#notch:has(#today:not([hidden])){background:linear-gradient(#030303 46%,#171211)}
+#today>div{min-width:0}
+.day,.events{border-right:1px solid #fff3}
+.day{display:flex;flex-direction:column;justify-content:space-between;padding-right:10px;font-size:14px}
+.day time{display:block;color:white;font-size:42px;font-weight:800;letter-spacing:-.04em}
+.day strong{display:block;color:var(--accent)}
+#weather{color:#d2ced0;font-size:12px}
+#weather small,.batteries small,.powerExtras small,#parcelRow small{display:block;color:#a6a4aa;font-size:11px}
+.temperature{display:flex;align-items:center;gap:6px;color:white;font-size:22px}
+.temperature small{max-width:31px}
+.events{padding:7px 13px;font-size:12px;font-weight:550}
+.events .label{font-size:10px!important}
+.events strong{display:block;color:#fff;font-size:14px;margin:10px 0 4px;letter-spacing:-.02em}
+.status{padding:4px 0 0 15px}
+.batteries{display:flex;justify-content:space-around;text-align:center;color:#fff;margin-bottom:12px}
+.battery{position:relative;width:36px;height:36px;display:grid;place-items:center;margin:auto auto 3px}
+.battery:before{content:"";position:absolute;inset:0;background:conic-gradient(var(--tint) var(--pct),#ffffff24 0);mask:radial-gradient(closest-side,transparent 79%,#000 82%);border-radius:50%}
+.counter,.daySliders label{display:flex;align-items:center;gap:5px}
+.counter{font-size:11px;min-height:27px}
+.counter b{margin-left:auto;color:white;font-size:15px;font-variant-numeric:tabular-nums}
+.counter button{width:24px;height:26px;color:var(--accent);border-radius:50%}
+.daySliders{border-top:1px solid #fff2;margin-top:8px;padding-top:5px}
+.daySliders label{gap:9px;color:#ddd}
+.daySliders input{--size:6px}
+#todayVolume{--level:25%}
+#brightness{--level:48%}
+#backlight{--level:100%}
+.wall{transition:filter .25s}
+#parcels,#preferences,#powerResult{min-height:190px;padding:12px 26px 22px;text-align:left;font-size:14px}
+#parcels .chip{margin:0;color:var(--accent)}
+#parcelRow{display:flex;width:100%;margin:12px 0;text-align:left;border-block:1px solid #ffffff20;padding:14px 0;gap:12px}
+#parcelRow>svg{font-size:23px;color:var(--accent)}
+#parcelRow b{margin-left:auto;color:#72deb1;font-size:12px}
+#parcels p,#powerResult p,#route{font-size:13px;line-height:1.5;color:#c5c3c6}
+#route{margin-bottom:10px}
+#guide ol{padding-left:20px;margin:12px 0;line-height:1.5}
+#guide a,#parcelPrefs,[data-back]{color:var(--b)}
+#energy{padding:9px 10px 20px;min-height:213px}
+.powerBox{max-width:475px;margin:auto;background:#1a1a1c;border:1px solid #ffffff1a;border-radius:20px;padding:14px;box-shadow:0 6px 12px #0005}
+.powerOptions{display:grid;grid-template-columns:repeat(6,1fr);padding-bottom:14px;border-bottom:1px solid #fff2}
+.powerOptions button{flex-direction:column;font-size:11px;border-radius:12px;padding:4px 0}
+.powerOptions .icon,.powerExtras svg{width:46px;height:46px;padding:12px;color:var(--ink);background:color-mix(in srgb,var(--ink) 15%,transparent);border-radius:50%}
+.powerExtras,.powerExtras>div{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.powerExtras{padding-top:12px;font-size:12px;text-align:left}
+.powerExtras svg{--ink:#ffb561;width:32px;height:32px;padding:7px}
+#dnd{text-align:left}
+#dnd svg{--ink:#b699ff}
+#dnd[aria-pressed=true] svg{background:#b699ff;color:#15121f}
+.powerExtras>div button{font-size:12px;background:#ffffff13;border-radius:16px;padding:7px 11px}
+.powerExtras>div button[aria-pressed=true]{color:#150e02;background:#ffb561}
+#preferences label,#parcelPrefs{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:39px;border-top:1px solid #fff2}
+#preferences input[type=checkbox]{appearance:auto;width:17px}
+#preferences select{color-scheme:dark;max-width:55%}
+.prefTabs{display:flex;justify-content:center;gap:3px;margin:16px 0}
+.prefTabs button,#preferences [data-back]{padding:7px 11px;border-radius:10px;font-size:13px}
+.prefTabs [aria-pressed=true]{background:#ffffff24;color:var(--accent)}
+#powerResult{text-align:center;padding-top:30px}
+#powerResult strong{display:block;font-size:19px;margin-bottom:9px}
+.song:has(#lyrics[hidden]){display:block}
+@media(max-width:900px){
+ #dots button{padding-inline:9px;font-size:13px}
+}
+@media(max-width:760px){
+ #dots{display:grid;grid-template-columns:repeat(4,1fr);max-width:490px;margin:0 auto 15px;border-radius:20px;gap:0}
+ #dots button{padding:6px 0;flex-direction:column;border-radius:16px;gap:3px;font-size:12px}
+ #dots svg{font-size:15px}
+}
+@media(max-width:700px){
+ .toolbar button{width:min(9cqw,42px)}
+ #today{padding-inline:12px}
+ .status{padding-left:10px}
+ .events{padding-inline:10px}
+ .day time{font-size:36px}
+ .counter{gap:3px}
+ .counter>svg{display:none}
+}
+@container(min-width:576px){
+ #today{padding-block:3px 14px}
+ .batteries{margin-bottom:6px}
+ .counter,.counter button{min-height:23px;height:23px}
+ .daySliders{margin-top:5px;padding-top:3px}
+ .daySliders input{height:21px}
+}
+@container(max-width:575px){
+ #today{grid-template-columns:40% 60%;padding:5px 13px 15px;font-size:12px}
+ .day{font-size:12px;gap:9px}
+ .day time{font-size:30px}
+ #weather{font-size:11px}
+ .temperature{font-size:17px;gap:3px}
+ .temperature small{font-size:10px}
+ .events{border:0;padding:4px 0 0 12px}
+ .events strong{font-size:13px}
+ .status{grid-column:span 2;display:grid;grid-template-columns:42% 58%;align-items:center;border-top:1px solid #fff2;padding:8px 0 0;margin-top:9px}
+ .batteries{grid-row:span 2;margin-bottom:0}
+ .battery{width:30px;height:30px}
+ .counter{font-size:11px;gap:1px}
+ .counter b{font-size:13px}
+ .counter button{width:23px;height:29px}
+ .daySliders{grid-column:span 2}
+ .daySliders label{padding:0 5px}
+ #parcels,#preferences{padding:6px 14px 17px;font-size:13px}
+ #parcels .chip{padding:8px;font-size:12px}
+ #preferences .prefTabs{gap:0;justify-content:space-between}
+ #preferences .prefTabs button{font-size:12px;padding:7px 4px}
+ #preferences .spread{font-size:13px}
+ #guide ol{line-height:1.4}
+ .powerOptions{grid-template-columns:repeat(3,1fr);gap:7px 0}
+ .powerExtras{flex-wrap:wrap;justify-content:center;gap:10px 16px}
+ .powerBox{padding:9px}
+ .powerOptions .icon{width:39px;height:39px;padding:10px}
+}
+@media(max-width:410px){
+ #dots button{font-size:10.5px}
+ .screen:has(#today:not([hidden])){min-height:497px}
+ .toolbar{padding-inline:3px}
+ .toolbar button{width:8.6cqw}
+ .toolbar [aria-label="Saída de som"]{display:none}
+ .toolbar>div:last-child{gap:3px}
+}
+@media(max-width:355px){
+ #dots button{font-size:10px}
+ .counter{font-size:10px}
+ .counter b{font-size:12px}
+ #today{padding-inline:9px}
+ .day time{font-size:28px}
+ .day strong{font-size:11px;letter-spacing:-.03em}
+ .events .label{font-size:9px!important;letter-spacing:.04em!important}
+ #parcels .label{letter-spacing:.03em}
+ #preferences .prefTabs button{font-size:11px}
+}
+/* Foco e cronómetro */
+#dots button{padding-inline:8px;font-size:13px}
+#dots .shortName{display:none}
+#focus{position:relative;text-align:left;padding:10px 32px 24px;font-family:ui-rounded,system-ui,sans-serif}
+.clockTabs,.timerPane,.timerButtons,.durations,#miniClock,#miniRec{display:flex;align-items:center}
+.clockTabs{width:fit-content;margin-left:auto;border-radius:30px;background:#ffffff10;padding:3px;gap:3px}
+.clockTabs button,.durations button{position:relative;font-size:12px;padding:7px 12px;color:#c4c0c6;border-radius:40px}
+.clockTabs [aria-pressed=true]{background:#ffffff20;color:var(--accent)}
+.clockTabs .running[aria-pressed=false]:after{content:"";position:absolute;top:3px;right:4px;width:6px;height:6px;background:var(--accent);border-radius:50%}
+.timerPane{min-height:155px;gap:34px;animation:showTimer .32s ease-out}
+@keyframes showTimer{from{opacity:0;transform:translateX(var(--offset,-15px))}}
+#dial,#watchValue,#laps,#miniClock,.recTime{font-variant-numeric:tabular-nums}
+#dial{position:relative;display:grid;align-content:center;justify-items:center;width:142px;aspect-ratio:1;flex:none;color:var(--accent)}
+#dial svg{position:absolute;inset:0;transform:rotate(-90deg);fill:none;stroke-width:9}
+#progressArc{transition:stroke-dashoffset .25s linear}
+#dial.running #progressArc{filter:drop-shadow(0 0 5px currentColor)}
+#dial strong{color:#fff;font-size:30px;line-height:1.15}
+#phaseLabel{text-transform:uppercase;letter-spacing:.13em;font-size:11px;font-weight:850}
+#focus h3{font-size:18px;letter-spacing:-.02em}
+#focus p,#capture p{font-size:13px;color:#b5b2b8;margin-top:4px}
+.timerButtons,.durations{gap:7px;margin-top:13px}
+.timerButtons button{border-radius:30px;min-width:36px;height:36px}
+.timerButtons button:first-child,.durations [aria-pressed=true]{background:var(--accent);color:#110f10}
+.timerButtons button:first-child,#lap{padding-inline:16px;font-size:14px}
+.durations button,#lap{background:#ffffff15}
+.durations button{padding:6px 12px}
+#watchPanel{--offset:15px;justify-content:space-between}
+#watchValue{font-size:48px;letter-spacing:-.035em;font-weight:750}
+#watchValue.running{text-shadow:0 0 16px color-mix(in srgb,var(--accent) 45%,transparent)}
+#lap:disabled{opacity:.42;cursor:default}
+#splits{width:46%;align-self:stretch;padding-top:20px}
+#splits .label{color:#aba7ad}
+#laps{padding:0;list-style:none;font-size:13px}
+#laps li{display:flex;gap:12px;margin-top:7px;color:#c6c3c6}
+#laps li:first-child{animation:appear .24s}
+#laps b{width:22px;color:#aaa6ad}
+#laps span{color:var(--accent);margin-right:auto}
+#miniClock,#miniRec{justify-content:space-between;width:100%;padding:0 10px;color:var(--accent);font-weight:750}
+#miniClock button,#miniRec button{height:36px;min-width:32px;border-radius:30px;padding:0 6px}
+#focusClock>i{flex:none;width:14px;height:14px;border:2px solid #ffffff36;border-radius:50%}
+#focusClock>i.running{border-color:var(--accent)}
+/* Captura confinada ao MacBook da demonstração */
+#capture{padding:16px 12px 25px;min-height:205px;display:grid;place-items:center}
+#captureMenu{width:min(100%,435px)}
+#captureMenu .powerOptions{--ink:var(--accent);grid-template-columns:repeat(4,1fr);padding-bottom:8px;border:0}
+#captureMenu p{font-size:12px}
+#mirrorView{width:min(300px,92%);height:170px;padding:16px 25px;border-radius:16px;background:white;box-shadow:0 0 15px #ffffff57}
+#mirrorView span{width:100%;height:100%;border-radius:9px;background:#0f0632 url(avatar.png) no-repeat 0 0/200% 200%;max-width:138px;transform:scaleX(-1)}
+#captureTitle{font-size:18px}
+#captureSummary{max-width:380px;line-height:1.5}
+#stopFull,#miniRec,.toolbar #stopHeader{color:#ff6967}
+.toolbar #stopHeader{display:flex;gap:6px;width:auto;padding-inline:9px;font-size:12px;background:#fc47452b}
+#stopHeader svg{width:10px;height:10px}
+.recDot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff4747;box-shadow:0 0 9px #ff474788;animation:recordPulse 1s ease-in-out infinite alternate}
+@keyframes recordPulse{from{opacity:.68}to{opacity:1}}
+#zoneLayer{position:absolute;inset:0;z-index:3;pointer-events:none}
+#zoneLayer.selecting{pointer-events:auto;touch-action:none;cursor:crosshair;user-select:none;outline-offset:-4px}
+#zoneBox{position:absolute;border:3px solid #ff3b34;border-radius:6px;box-shadow:0 0 7px #ff332f9c;animation:recordPulse 1s ease-in-out infinite alternate}
+#zoneBox.full{border-width:4px;border-radius:11px}
+.selecting #zoneBox{border-width:2px;border-radius:0;box-shadow:0 0 0 100vmax #0007;animation:none}
+#zoneSize{position:absolute;top:5px;left:50%;translate:-50%;background:#000a;border-radius:6px;white-space:nowrap;padding:4px 8px;font-weight:650;font-size:12px}
+#controls #useZone{background:#fbf9fc;color:#141418}
+@media(max-width:980px){
+ #dots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:625px;margin:0 auto 15px;border-radius:20px;gap:1px}
+ #dots button{padding:6px 0;flex-direction:column;border-radius:16px;gap:3px;font-size:12px}
+ #dots svg{font-size:15px}
+}
+@media(max-width:510px){
+ #dots button{font-size:11px}
+ #dots .shortName{display:inline}
+ #dots .longName{display:none}
+}
+@media(max-width:365px){#dots button{font-size:10px}}
+@container(max-width:650px){
+ .toolbar{padding-inline:5px}
+ .toolbar button{width:min(7.25cqw,35px)}
+ .toolbar>div:last-child{gap:0}
+ .toolbar:has(#stopHeader:not([hidden])) [aria-label="Saída de som"]{display:none}
+ #focus{padding-inline:20px}
+ .timerPane{gap:20px}
+}
+@container(max-width:530px){
+ #focus{padding:6px 12px 18px}
+ .clockTabs{margin:0 auto 12px}
+ .clockTabs button{padding:8px 10px}
+ .timerPane{flex-direction:column;text-align:center;gap:10px;justify-content:center}
+ #dial{width:116px}
+ #dial strong{font-size:26px}
+ #focus h3{font-size:16px}
+ .timerButtons,.durations{justify-content:center;margin-top:10px}
+ .timerButtons button:first-child,#lap{padding-inline:12px;font-size:13px}
+ #watchValue{font-size:40px}
+ #splits{align-self:center;width:min(100%,292px);padding-top:8px;min-height:124px}
+ #laps li{margin-top:5px}
+ #captureMenu .powerOptions{grid-template-columns:repeat(2,1fr)}
+ #captureMenu button{font-size:12px}
+ .toolbar [aria-label="Saída de som"]{display:none}
+ .toolbar #stopHeader{padding:0 6px;gap:4px;font-size:11px}
+ .toolbar #stopHeader svg{display:none}
+}
+@container(max-width:385px){
+ .toolbar [data-mode=share]{display:none}
+ .toolbar button{width:8.4cqw;font-size:14px}
+ .toolbar:has(#stopHeader:not([hidden])) [data-mode=parcels]{display:none}
+ .toolbar #stopHeader{padding:0 4px;gap:3px}
+ .clockTabs button{padding:8px;font-size:11px}
+ .durations button{padding:7px 10px}
+ #focus{padding-inline:8px}
+ #capture{padding-inline:7px}
+ #captureMenu{padding-inline:5px}
+ #captureMenu button{font-size:11px}
+ #mirrorView{padding:14px 18px}
+}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="#"><i></i> NotchLume</a>
+  <ul><li><a href="#funcoes">Funções</a></li><li><a href="#rosto">Rosto</a></li><li><a href="#android">Android</a></li><li><a href="#instalar">Instalar</a></li><li><a href="#faq">Perguntas</a></li></ul>
+  <a class="btn" data-pkg href="#codigo" aria-label="Disponibilidade do PKG do NotchLume">↓ PKG</a>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <span class="pill">Código aberto · Apache 2.0 · Só Apple Silicon</span>
+  <h1>O notch do teu MacBook, <span>finalmente útil.</span></h1>
+  <p class="lead">Controla a música e o volume, acompanha o desempenho do Mac e recebe ficheiros do Android. Desbloqueia o ecrã com o rosto.</p>
+  <div class="cta">
+    <a class="btn p" data-pkg href="#codigo">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+      Descarregar PKG
+    </a>
+    <a class="btn" href="#instalar">Como instalar</a>
+  </div>
+  <p class="note">macOS 14 ou superior · Apple Silicon · <span data-pending>PKG em breve no GitHub</span><span data-available hidden>PKG sem assinatura nem notarização</span></p>
+
+  <div class="mac" id="demo" role="region" aria-label="Demonstração interativa do NotchLume">
+    <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <symbol id="note" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M10 4 21 1v6l-8 2v8c0 6-10 7-10 2 0-3 3-4 7-5Z"/></symbol>
+        <symbol id="sliders" viewBox="0 0 24 24"><path d="M5 3v6m0 5v7M12 3v10m0 5v3M19 3v2m0 5v11"/><rect x="3" y="9" width="4" height="5" rx="2"/><rect x="10" y="13" width="4" height="5" rx="2"/><rect x="17" y="5" width="4" height="5" rx="2"/></symbol>
+        <symbol id="gauge" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M6 12h.2M12 6v.2M8 8l.2.2M18 12h-.2M11 13l5-5"/><circle cx="11" cy="13" r="1"/></symbol>
+        <symbol id="tray" viewBox="0 0 24 24"><path d="M2 12l5-7h10l5 7v7H2zM2 12h6l2 3h4l2-3h6"/></symbol>
+        <symbol id="scan" viewBox="0 0 24 24"><path d="M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3M3 16v3q0 2 2 2h3m8 0h3q2 0 2-2v-3M8 9v1m8-1v1m-4-1v4h-1m-3 2q4 4 8 0"/></symbol>
+        <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></symbol>
+        <symbol id="timer" viewBox="0 0 24 24"><path d="M9 2h6m-3 4v6l3 2m4-6 2-2"/><circle cx="12" cy="13" r="8.5"/></symbol>
+        <symbol id="parcel" viewBox="0 0 24 24"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M8 5l9 5"/></symbol>
+        <symbol id="computer" viewBox="0 0 24 24"><rect x="4" y="5" height="13" width="16" rx="1"/><path d="M1 19h22"/></symbol>
+        <symbol id="power" viewBox="0 0 24 24"><path d="M12 2v9m-5-6a9 9 0 1 0 10 0"/></symbol>
+        <symbol id="speaker" viewBox="0 0 24 24"><path fill="currentColor" d="M2 9h4l6-6v18l-6-6H2z"/><path d="M16 8q3 4 0 8m3-11q6 7 0 14"/></symbol>
+        <symbol id="mute" viewBox="0 0 24 24"><path d="M2 9h4l6-6v18l-6-6H2zM16 10l5 5m0-5-5 5"/></symbol>
+        <symbol id="playIcon" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4v16l14-8z"/></symbol>
+        <symbol id="pauseIcon" viewBox="0 0 24 24"><path stroke-width="4.8" d="M8 5v14m8-14v14"/></symbol>
+        <symbol id="skip" viewBox="0 0 24 24"><path fill="currentColor" d="M2 6v12l9-6zm10 0v12l10-6z"/></symbol>
+        <symbol id="shuffle" viewBox="0 0 24 24"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2q2 0 4-3m5-6q2-3 4-3h3m-3-3 3 3-3 3"/></symbol>
+        <symbol id="repeat" viewBox="0 0 24 24"><path d="M3 12V9q0-3 3-3h14m-3-3 3 3-3 3m4 3v3q0 3-3 3H4m3-3-3 3 3 3"/></symbol>
+        <symbol id="bars" viewBox="0 0 24 24"><path stroke-width="4" d="M5 13v6m7-10v10m7-14v14"/></symbol>
+        <symbol id="disk" viewBox="0 0 24 24"><path d="M2 14l4-9h12l4 9"/><rect x="2" y="13" width="20" height="6" rx="2"/><path d="M17 16h1"/></symbol>
+        <symbol id="up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+        <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></symbol>
+        <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4M8 14h1m3 0h1m3 0h1m-9 3h1m3 0h1"/></symbol>
+        <symbol id="tablet" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18h2"/></symbol>
+        <symbol id="keyboard" viewBox="0 0 24 24"><path d="M3 16h18M4 20h1m4 0h1m4 0h1m4 0h1M12 3v4M4 7l3 3m10 0 3-3M9 15a3 3 0 0 1 6 0"/></symbol>
+        <symbol id="reset" viewBox="0 0 24 24"><path d="M12 3 8 7l4 4M8 7h6a7 7 0 1 1-7 8"/></symbol>
+        <symbol id="moon" viewBox="0 0 24 24"><path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z" fill="currentColor"/></symbol>
+        <symbol id="cup" viewBox="0 0 24 24"><path d="M3 7h14v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zM17 8h2a3 3 0 0 1 0 6h-2M2 22h17"/></symbol>
+        <symbol id="lockIcon" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/></symbol>
+        <symbol id="countdown" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1-8 5m8-5v4m-5-2h.01M3 12h2m14 0h2M12 19v2m0-9 4-4"/><circle cx="12" cy="12" r="1"/></symbol>
+        <symbol id="forward" viewBox="0 0 24 24"><path fill="currentColor" d="M5 5v14l11-7zM18 5v14"/></symbol>
+        <symbol id="flagIcon" viewBox="0 0 24 24"><path d="M5 21V4m0 1c6-5 8 4 15-1v10c-6 4-10-4-15 0" fill="currentColor"/></symbol>
+        <symbol id="recIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="4" fill="currentColor"/></symbol>
+        <symbol id="stopIcon" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" fill="currentColor" rx="2"/></symbol>
+        <symbol id="camera" viewBox="0 0 24 24"><path d="M3 7V3h4m10 0h4v4M3 17v4h4m10 0h4v-4M6 9h3l1-2h4l1 2h3v7H6Z"/><circle cx="12" cy="12" r="1.5"/></symbol>
+        <symbol id="zone" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" stroke-dasharray="3 4" rx="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></symbol>
+        <symbol id="webcam" viewBox="0 0 24 24"><circle cx="12" cy="10" r="8"/><circle cx="12" cy="10" r="3"/><path d="M12 18v3m-6 1h12"/></symbol>
+        <symbol id="album" viewBox="0 0 100 100">
+          <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#883f70"/><stop offset=".43" stop-color="#ff906f"/><stop offset=".68" stop-color="#ffe4ac"/><stop offset="1" stop-color="#b34f71"/></linearGradient>
+          <rect width="100" height="100" fill="url(#sky)"/>
+          <circle cx="59" cy="42" r="23" fill="#fff1bc"/>
+          <path fill="#f88564" d="M0 39Q27 36 52 51T100 42V65H0"/>
+          <path fill="#b84c58" d="M0 47L16 43 48 56 70 50 100 32V62H0"/>
+          <path fill="#753351" d="M0 40Q22 57 70 62H0M100 48 57 62h43"/>
+          <path fill="#fff3c0" d="M48 63h22l-16 2 19 2-17 1 10 2-15 2 12 3-10 1 4 3-17 1 12-4-7-3 10-3-8-2 9-3Z"/>
+          <path fill="#331b40" d="M0 50Q11 69 44 72L19 74 53 89 100 65V100H0"/>
+          <path fill="#170f2b" d="M0 71 40 86 100 72V100H0"/>
+          <path d="M16 25q3-1 5 2 2-4 6-4m-1-5q3 0 4 2 2-3 4-3" stroke="#481d42" fill="none"/>
+        </symbol>
+      </defs>
+    </svg>
+    <div id="dots" role="group" aria-label="Escolhe uma demonstração">
+      <button data-mode="music"><svg class="icon" aria-hidden="true"><use href="#note"/></svg> Música</button>
+      <button data-mode="today"><svg class="icon" aria-hidden="true"><use href="#sun"/></svg> Hoje</button>
+      <button data-mode="sound"><svg class="icon" aria-hidden="true"><use href="#sliders"/></svg> Som</button>
+      <button data-mode="system"><svg class="icon" aria-hidden="true"><use href="#gauge"/></svg> Sistema</button>
+      <button data-mode="focus" title="Pomodoro e cronómetro"><svg class="icon" aria-hidden="true"><use href="#countdown"/></svg> Foco</button>
+      <button data-mode="share"><svg class="icon" aria-hidden="true"><use href="#tray"/></svg> Partilha</button>
+      <button data-mode="parcels" aria-label="Encomendas"><svg class="icon" aria-hidden="true"><use href="#parcel"/></svg><span class="longName">Encomendas</span><span class="shortName">Envios</span></button>
+      <button data-mode="capture"><svg class="icon" aria-hidden="true"><use href="#recIcon"/></svg> Gravação</button>
+      <button data-mode="face"><svg class="icon" aria-hidden="true"><use href="#scan"/></svg> Rosto</button>
+      <button data-mode="energy"><svg class="icon" aria-hidden="true"><use href="#power"/></svg> Energia</button>
+    </div>
+    <div class="lid"><div class="screen">
+      <svg class="wall" viewBox="0 0 910 580" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="wave" x1=".2" y1="0" x2=".7" y2="1"><stop stop-color="#998aff"/><stop offset=".43" stop-color="#5246d7"/><stop offset="1" stop-color="#100f38"/></linearGradient>
+          <linearGradient id="sea" x1=".55" y1="0" x2=".95" y2=".6"><stop stop-color="#77f6ff"/><stop offset=".24" stop-color="#1b9eff"/><stop offset="1" stop-color="#252780"/></linearGradient>
+          <linearGradient id="dusk" x1="0" y1="1" x2=".78" y2=".4"><stop stop-color="#18154d"/><stop offset=".5" stop-color="#572686"/><stop offset=".82" stop-color="#ef619f"/><stop offset="1" stop-color="#ffa494"/></linearGradient>
+        </defs>
+        <path fill="url(#wave)" d="M0 86C145 87 234 545 682 429L480 580H0Z"/>
+        <path fill="url(#sea)" d="M910 128C770 213 763 565 201 580H910Z"/>
+        <path fill="url(#dusk)" d="M0 580V414C292 293 410 622 910 371V580Z"/>
+        <path fill="url(#wave)" d="M100 580C435 502 734 609 910 282V580Z"/>
+      </svg>
+      <div class="menubar" aria-hidden="true"><span><b>Finder</b>　Ficheiro</span><span>seg. 21 dez.　16:38</span></div>
+      <div id="notch">
+        <div id="expanded">
+          <div class="toolbar">
+            <div>
+              <button data-mode="music" aria-label="Música"><svg class="icon" aria-hidden="true"><use href="#note"/></svg></button>
+              <button data-mode="today" aria-label="Hoje"><svg class="icon" aria-hidden="true"><use href="#sun"/></svg></button>
+              <button data-mode="sound" aria-label="Som"><svg class="icon" aria-hidden="true"><use href="#sliders"/></svg></button>
+              <button data-mode="share" aria-label="Partilha"><svg class="icon" aria-hidden="true"><use href="#tray"/></svg></button>
+              <button data-mode="focus" aria-label="Pomodoro e cronómetro"><svg class="icon" aria-hidden="true"><use href="#countdown"/></svg></button>
+            </div>
+            <div>
+              <button data-mode="parcels" aria-label="Encomendas"><svg class="icon" aria-hidden="true"><use href="#parcel"/></svg></button>
+              <button data-mode="system" aria-label="Sistema"><svg class="icon" aria-hidden="true"><use href="#gauge"/></svg></button>
+              <button data-mode="sound" aria-label="Saída de som"><svg class="icon" aria-hidden="true"><use href="#computer"/></svg></button>
+              <button data-mode="capture" id="captureButton" aria-label="Captura e gravação de ecrã"><svg class="icon" aria-hidden="true"><use href="#recIcon"/></svg></button>
+              <button id="stopHeader" data-stop-recording aria-label="Parar gravação" hidden><i class="recDot"></i><b class="recTime"></b><svg class="icon" aria-hidden="true"><use href="#stopIcon"/></svg></button>
+              <button data-mode="energy" aria-label="Energia e Definições"><svg class="icon" aria-hidden="true"><use href="#power"/></svg></button>
+            </div>
+          </div>
+          <div class="view" id="focus" hidden>
+            <div class="clockTabs" role="group" aria-label="Modo de foco">
+              <button id="pomoTab" aria-controls="pomodoro" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#countdown"/></svg> Pomodoro</button>
+              <button id="watchTab" aria-controls="watchPanel" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#timer"/></svg> Cronómetro</button>
+            </div>
+            <div id="pomodoro" class="timerPane">
+              <div id="dial">
+                <svg viewBox="0 0 140 140" aria-hidden="true">
+                  <defs><linearGradient id="arc"><stop stop-color="currentColor" stop-opacity=".5"/><stop offset="1" stop-color="currentColor"/></linearGradient></defs>
+                  <circle cx="70" cy="70" r="63" stroke="#ffffff1c"/>
+                  <circle cx="70" cy="70" r="63" stroke="url(#arc)" pathLength="100" stroke-dasharray="100" stroke-linecap="round" stroke-dashoffset="99.9" id="progressArc"/>
+                </svg>
+                <strong id="remainingFocus" role="timer">15:00</strong>
+                <b id="phaseLabel">Foco</b>
+              </div>
+              <div>
+                <h3 id="focusTitle">Tempo de concentração</h3>
+                <p id="sessions" role="status">Ainda nenhuma sessão concluída</p>
+                <div class="timerButtons">
+                  <button id="pomoPlay"></button>
+                  <button id="pomoReset" title="Recomeçar" aria-label="Recomeçar Pomodoro"><svg class="icon" aria-hidden="true"><use href="#reset"/></svg></button>
+                  <button id="skipPhase" title="Saltar fase" aria-label="Saltar fase"><svg class="icon" aria-hidden="true"><use href="#forward"/></svg></button>
+                </div>
+                <div class="durations" role="group" aria-label="Duração da sessão">
+                  <button data-minutes="15" aria-pressed="true">15 min</button>
+                  <button data-minutes="25" aria-pressed="false">25 min</button>
+                  <button data-minutes="50" aria-pressed="false">50 min</button>
+                </div>
+              </div>
+            </div>
+            <div id="watchPanel" class="timerPane" hidden>
+              <div>
+                <strong id="watchValue" role="timer">0:00,00</strong>
+                <div class="timerButtons">
+                  <button id="watchPlay"></button>
+                  <button id="lap" disabled><svg class="icon" aria-hidden="true"><use href="#flagIcon"/></svg> Volta</button>
+                  <button id="watchReset" aria-label="Repor cronómetro" title="Repor cronómetro"><svg class="icon" aria-hidden="true"><use href="#reset"/></svg></button>
+                </div>
+              </div>
+              <div id="splits">
+                <b class="label">Voltas</b>
+                <p id="emptyLaps">Carrega em Volta para marcar tempos.</p>
+                <ol id="laps" aria-live="polite"></ol>
+              </div>
+            </div>
+          </div>
+          <div class="view" id="capture" hidden>
+            <div class="powerBox" id="captureMenu">
+              <div class="powerOptions">
+                <button id="snapArea"><svg class="icon" aria-hidden="true"><use href="#camera"/></svg> Captura de zona</button>
+                <button id="videoArea"><svg class="icon" aria-hidden="true"><use href="#zone"/></svg> Gravar zona</button>
+                <button id="videoFull"><svg class="icon" aria-hidden="true"><use href="#recIcon"/></svg> Gravar ecrã</button>
+                <button id="mirrorButton"><svg class="icon" aria-hidden="true"><use href="#webcam"/></svg> Espelho</button>
+              </div>
+              <p>Para parar, clica no ponto vermelho ou no tempo.</p>
+            </div>
+            <button id="mirrorView" hidden aria-label="Fechar espelho simulado"><span></span></button>
+            <div id="captureState" hidden>
+              <strong id="captureTitle"></strong>
+              <p id="captureSummary"></p>
+              <button id="stopFull" data-stop-recording class="chip"><svg class="icon" aria-hidden="true"><use href="#stopIcon"/></svg> Parar gravação</button>
+              <button id="moreCapture" class="chip">Nova captura</button>
+            </div>
+          </div>
+          <div class="view" id="today" hidden>
+            <div class="day">
+              <div><time>16:38</time><strong>Segunda-feira</strong>21 de dezembro</div>
+              <div id="weather">
+                <div class="temperature"><svg width="1.25em" height="1em" viewBox="0 0 30 24" aria-hidden="true"><circle cx="19" cy="10" r="6" fill="#ffcc47"/><path d="M19 1v1m0 16v1M10 10h1m16 0h1M12 3l1 1m12 12 1 1M12 17l1-1M25 4l1-1" stroke="#ffcc47" stroke-width="2" stroke-linecap="round"/><path d="M6 22a5 5 0 0 1-1-10 7.5 7.5 0 0 1 14 2 4 4 0 0 1 0 8Z" fill="#fff" stroke="#121113"/></svg> <b>12°</b> <small>13° / 10°</small></div>
+                Parcialmente nublado
+                <small>↗ Lisboa</small>
+              </div>
+            </div>
+            <div class="events">
+              <b class="label"><svg class="icon" aria-hidden="true"><use href="#calendar"/></svg> Próximos eventos</b>
+              <strong>Nada marcado até amanhã 🎉</strong>
+              Bom momento para te concentrares.
+            </div>
+            <div class="status">
+              <div class="batteries">
+                <div><div class="battery" style="--pct:85%;--tint:#37d267"><svg class="icon" aria-hidden="true"><use href="#computer"/></svg></div>85%<small>Mac</small></div>
+                <div><div class="battery" style="--pct:31%;--tint:#c19278"><svg class="icon" aria-hidden="true"><use href="#tablet"/></svg></div>31%<small>Tablet</small></div>
+              </div>
+              <div class="counter" id="focusClock"><i aria-hidden="true"></i><span id="todayPhase">Foco</span> <b>15:00</b><button aria-label="Iniciar foco"><svg class="icon" aria-hidden="true"><use href="#playIcon"/></svg></button><button aria-label="Repor foco"><svg class="icon" aria-hidden="true"><use href="#reset"/></svg></button></div>
+              <div class="counter" id="stopwatch"><svg class="icon" aria-hidden="true"><use href="#timer"/></svg> Cronómetro <b>0:00</b><button aria-label="Iniciar cronómetro"><svg class="icon" aria-hidden="true"><use href="#playIcon"/></svg></button><button aria-label="Repor cronómetro"><svg class="icon" aria-hidden="true"><use href="#reset"/></svg></button></div>
+              <div class="daySliders">
+                <label><svg class="icon" aria-hidden="true"><use href="#speaker"/></svg><input id="todayVolume" type="range" aria-label="Volume do Mac simulado"></label>
+                <label><svg class="icon" aria-hidden="true"><use href="#sun"/></svg><input id="brightness" type="range" aria-label="Brilho do ecrã simulado" value="48"></label>
+                <label><svg class="icon" aria-hidden="true"><use href="#keyboard"/></svg><input id="backlight" type="range" aria-label="Luz do teclado simulada" value="100"></label>
+              </div>
+            </div>
+          </div>
+          <div class="view" id="parcels" hidden>
+            <div class="spread"><b class="label"><svg class="icon" aria-hidden="true"><use href="#parcel"/></svg> Encomendas</b><button class="chip" id="showGuide" aria-expanded="false" aria-controls="guide">Guia 17TRACK</button></div>
+            <div id="guide" hidden>
+              <ol>
+                <li>Entra no <a href="https://admin.17track.net/api/dashboard" target="_blank" rel="noopener noreferrer">painel da API do 17TRACK&nbsp;↗</a>.</li>
+                <li>Em <b>Settings</b>, copia a tua <b>Security Key</b>.</li>
+                <li>Na app para Mac, abre <b>Encomendas</b>, cola a chave e escolhe <b>Guardar</b>.</li>
+                <li>Adiciona o código de seguimento com <b>+</b>. As consultas usam a quota da tua conta.</li>
+              </ol>
+              <p>A chave fica no Porta-chaves do Mac. Só a app aceita chaves.</p>
+            </div>
+            <div id="shipping">
+              <button id="parcelRow" aria-expanded="false" aria-controls="route"><svg class="icon" aria-hidden="true"><use href="#parcel"/></svg> <span>Encomenda de exemplo<small>Transportadora · DEMO123456</small></span><b>Em trânsito</b></button>
+              <div id="route" hidden>Hoje, 14:30 · Saiu do centro de distribuição<br>Ontem, 10:15 · Encomenda recebida</div>
+              <p>Na app, podes guardar códigos sem chave. Para receberes atualizações automáticas, configura a tua chave 17TRACK.</p>
+            </div>
+          </div>
+          <div class="view" id="energy" hidden>
+            <div class="powerBox">
+              <div class="powerOptions">
+                <button id="settingsButton" style="--ink:#c6ccdd"><svg class="icon" aria-hidden="true"><use href="#gear"/></svg> Definições</button>
+                <button id="faceButton" style="--ink:#74d7ff"><svg class="icon" aria-hidden="true"><use href="#scan"/></svg> FaceNotch</button>
+                <button data-power="Suspender" style="--ink:#91abff"><svg class="icon" aria-hidden="true"><use href="#moon"/></svg> Suspender</button>
+                <button data-power="Bloquear" style="--ink:#92e5b7"><svg class="icon" aria-hidden="true"><use href="#lockIcon"/></svg> Bloquear</button>
+                <button data-power="Reiniciar" style="--ink:#ffcb54"><svg class="icon" aria-hidden="true"><use href="#reset"/></svg> Reiniciar</button>
+                <button data-power="Desligar" style="--ink:#ff706c"><svg class="icon" aria-hidden="true"><use href="#power"/></svg> Desligar</button>
+              </div>
+              <div class="powerExtras">
+                <button id="dnd" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#moon"/></svg><span>Não Incomodar<small>Desligado</small></span></button>
+                <div role="group" aria-label="Manter acordado"><svg class="icon" aria-hidden="true"><use href="#cup"/></svg><button aria-pressed="false">1 h</button><button aria-pressed="false">2 h</button><button aria-pressed="false" aria-label="Sem limite">∞</button></div>
+              </div>
+            </div>
+          </div>
+          <div class="view" id="preferences" hidden>
+            <div class="spread"><b><svg class="icon" aria-hidden="true"><use href="#gear"/></svg> Definições do NotchLume</b><button data-back>Voltar</button></div>
+            <div class="prefTabs">
+              <button aria-pressed="false" data-pane="generalPane">Geral</button>
+              <button aria-pressed="false" data-pane="lookPane">Aparência</button>
+              <button aria-pressed="true" data-pane="modulesPane">Módulos</button>
+              <button aria-pressed="false" data-pane="aboutPane">Sobre</button>
+            </div>
+            <div id="modulesPane">
+              <label>Letra da música<input type="checkbox" checked id="useLyrics"></label>
+              <label>Meteorologia no Hoje<input type="checkbox" checked id="useWeather"></label>
+              <button id="parcelPrefs"><svg class="icon" aria-hidden="true"><use href="#parcel"/></svg> Encomendas · Guia 17TRACK ›</button>
+            </div>
+            <div id="generalPane" hidden><label>Abrir o notch ao passar o rato<input type="checkbox" id="hoverNotch"></label></div>
+            <div id="lookPane" hidden><label>Cor de destaque<select id="accent"><option value="">Capa da música</option><option value="#a6a0ff">Lilás</option><option value="#69dfff">Ciano</option></select></label></div>
+            <div id="aboutPane" hidden>NotchLume para macOS<br>Gui - NotchLume · Apache 2.0</div>
+          </div>
+          <div class="view" id="powerResult" hidden>
+            <strong id="actionResult" role="status"></strong>
+            <p>Simulação concluída. O teu dispositivo continua ligado.</p>
+            <button data-back class="chip">Voltar ao menu</button>
+          </div>
+          <div id="music" class="view">
+            <div class="song">
+              <div>
+                <svg class="cover" aria-hidden="true"><use href="#album"/></svg>
+                <strong><span id="track"></span> <i class="eq"><i></i><i></i><i></i><i></i><i></i></i></strong>
+                <div id="artist"></div>
+              </div>
+              <div id="lyrics"><span></span><strong></strong><span></span></div>
+            </div>
+            <input id="seek" type="range" min="0" max="60" step=".1" aria-label="Posição da música">
+            <div class="spread times"><span id="elapsed"></span><span id="remaining"></span></div>
+            <div class="transport">
+              <span class="source"><svg class="icon" aria-hidden="true"><use href="#note"/></svg></span>
+              <button id="random" aria-label="Ordem aleatória" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#shuffle"/></svg></button>
+              <button data-action="prev" aria-label="Faixa anterior"><svg class="icon" aria-hidden="true"><use href="#skip"/></svg></button>
+              <button id="play" data-action="play"></button>
+              <button data-action="next" aria-label="Faixa seguinte"><svg class="icon" aria-hidden="true"><use href="#skip"/></svg></button>
+              <button id="loop" aria-label="Repetir faixa" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#repeat"/></svg></button>
+              <button class="output" data-mode="sound" aria-label="Volume e saída"><svg class="icon" aria-hidden="true"><use href="#speaker"/></svg></button>
+            </div>
+          </div>
+          <div id="sound" class="view" hidden>
+            <div class="spread"><b class="label"><svg class="icon" aria-hidden="true"><use href="#sliders"/></svg> Volume por app</b><span><svg class="icon" aria-hidden="true"><use href="#computer"/></svg> MacBook Air Speakers</span></div>
+            <div class="channel">
+              <button data-mute="general" aria-label="Silenciar volume geral"><svg class="icon" aria-hidden="true"><use href="#speaker"/></svg></button>
+              <label>Geral <output id="generalValue" for="general"></output>
+                <input type="range" id="general" value="25" aria-label="Volume geral">
+              </label>
+            </div>
+            <div id="quiet"><svg class="icon" aria-hidden="true"><use href="#mute"/></svg><b>Nenhuma app a tocar som</b>Quando uma app tocar som, aparece aqui.</div>
+            <div class="channel" id="activeApp" hidden>
+              <button data-mute="appVolume" aria-label="Silenciar Música"><svg class="icon" aria-hidden="true"><use href="#note"/></svg></button>
+              <label>Música <output id="appVolumeValue" for="appVolume"></output>
+                <input type="range" id="appVolume" value="72" aria-label="Volume da aplicação Música">
+              </label>
+            </div>
+            <button data-action="play" class="chip"></button>
+          </div>
+          <div id="system" class="view" hidden>
+            <div>
+              <div class="spread"><b class="label"><svg class="icon" aria-hidden="true"><use href="#gauge"/></svg> Sistema</b> Apple M5</div>
+              <div id="gauges"></div>
+            </div>
+            <div>
+              <div class="tabs">
+                <button class="label" id="disks" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#disk"/></svg> Discos</button>
+                <button class="label" id="appsToday" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#bars"/></svg> Apps hoje</button>
+              </div>
+              <div id="storage">
+                <div class="spread"><b><svg class="icon" aria-hidden="true"><use href="#disk"/></svg> Macintosh HD</b><b>178,43 GB livres</b></div>
+                <div class="meter" style="--level:64%"></div>
+                315,90 GB usados de 494,33 GB · 64%
+              </div>
+              <div id="apps" hidden></div>
+            </div>
+          </div>
+          <div id="share" class="view" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#tray"/></svg><h3>Pedido do Android</h3>
+            <p id="file" role="status">foto.jpg · 4,2 MB</p>
+            <div id="choices"><button id="decline" class="chip">Recusar</button> <button id="accept" class="chip">Aceitar</button></div>
+          </div>
+        </div>
+        <div id="compact" hidden>
+          <div id="mini" hidden>
+            <button data-mode="music" aria-label="Abrir leitor"><svg class="cover"><use href="#album"/></svg></button>
+            <button data-action="prev" aria-label="Faixa anterior"><svg class="icon" aria-hidden="true"><use href="#skip"/></svg></button>
+            <button data-action="play"></button>
+            <button data-action="next" aria-label="Faixa seguinte"><svg class="icon" aria-hidden="true"><use href="#skip"/></svg></button>
+          </div>
+          <div id="miniClock" hidden><button id="miniToggle"></button><b id="miniTime"></b></div>
+          <div id="miniRec" hidden>
+            <button data-stop-recording aria-label="Parar gravação pelo indicador"><i class="recDot"></i></button>
+            <button data-stop-recording id="stopTime" aria-label="Parar gravação pelo tempo"><b class="recTime"></b></button>
+          </div>
+          <div id="miniStatus" hidden></div>
+          <div id="miniVolume" hidden><svg class="icon" aria-hidden="true"><use href="#speaker"/></svg><div class="meter"></div><b></b></div>
+        </div>
+        <button id="cut" aria-label="Recolher painel"><svg class="icon" aria-hidden="true"><use href="#up"/></svg></button>
+        <div id="hud" hidden><svg class="icon" aria-hidden="true"><use href="#speaker"/></svg><div class="meter"></div></div>
+        <div id="facePanel" role="status" hidden>
+          <div class="faceHeader">
+            <svg class="icon" aria-hidden="true"><use href="#scan"/></svg>
+            <b aria-hidden="true">✓</b><span id="verdict"></span>
+          </div>
+          <div class="badge">
+            <div class="circle"><div id="portrait"></div></div>
+            <p id="instruction"></p>
+          </div>
+        </div>
+      </div>
+      <div id="zoneLayer" hidden role="group" aria-label="Selecionar zona. Arrasta ou usa as setas para mover, Shift e setas para redimensionar, Enter para confirmar e Esc para cancelar.">
+        <div id="zoneBox"><span id="zoneSize"></span></div>
+      </div>
+      <div id="lock" hidden>
+        <div id="light"></div>
+        <div class="clock">16:38</div>
+      </div>
+      <div id="controls">
+        <div id="level">
+          <button data-mute="general" aria-label="Silenciar volume geral"><svg class="icon" aria-hidden="true"><use href="#speaker"/></svg></button>
+          <input type="range" value="25" id="volume" aria-label="Volume simulado">
+          <span id="percent"></span>
+        </div>
+        <button id="cancelZone" hidden>Cancelar</button>
+        <button id="useZone" hidden>Gravar zona</button>
+        <button id="toggle"></button>
+        <button id="step" hidden></button>
+        <button id="replay" hidden><svg class="icon" aria-hidden="true"><use href="#repeat"/></svg> Repetir</button>
+      </div>
+    </div></div>
+    <div class="base"></div>
+    <p class="caption" id="cap" role="status"></p>
+  </div>
+</div></header>
+
+<section id="funcoes"><div class="wrap">
+  <h2 class="reveal">Tudo à volta do notch.</h2>
+  <p class="sub reveal">Cada módulo liga e desliga nas Definições. Escolhe o que queres ver na barra de menus.</p>
+  <div class="grid">
+    <div class="card reveal"><div class="ic">🎵</div><h3>Música e letras</h3><p>Capa, controlos e letras sincronizadas, com várias fontes ao mesmo tempo: Música, Spotify, YouTube Music no browser.</p></div>
+    <div class="card reveal"><div class="ic">🔊</div><h3>Volume e saída</h3><p>Muda a saída de som e vê os avisos de volume e brilho no notch. A partir do macOS 14.2, podes ajustar cada app em separado.</p></div>
+    <div class="card reveal"><div class="ic">📊</div><h3>Sistema</h3><p>Vê o uso de CPU, RAM, GPU e Neural Engine, o espaço livre nos discos e o tempo nas quatro apps mais usadas do dia.</p></div>
+    <div class="card reveal"><div class="ic">🎧</div><h3>Fones</h3><p>Liga os fones e consulta a bateria de cada auricular e da caixa nos modelos compatíveis.</p></div>
+    <div class="card reveal"><div class="ic">📤</div><h3>Prateleira e partilha</h3><p>Arrasta ficheiros para o notch. AirDrop ou envio direto para o Android, na mesma rede.</p></div>
+    <div class="card reveal"><div class="ic">🙂</div><h3>Rosto</h3><p>Desbloqueia apps, o ecrã e o <code>sudo</code> com o rosto, com prova de vida. Tudo local.</p></div>
+    <div class="card reveal"><div class="ic">📅</div><h3>Hoje</h3><p>Consulta o calendário, a previsão do tempo e as baterias. Ajusta o volume e o brilho sem saíres do notch.</p></div>
+    <div class="card reveal"><div class="ic">🍅</div><h3>Pomodoro</h3><p>Escolhe sessões de 15, 25 ou 50 minutos e alterna entre concentração e descanso. Acompanha o tempo no notch recolhido.</p></div>
+    <div class="card reveal"><div class="ic">⏱️</div><h3>Cronómetro</h3><p>Marca voltas, compara os tempos parciais e vê o total ao centésimo de segundo.</p></div>
+    <div class="card reveal"><div class="ic">🎥</div><h3>Captura e gravação</h3><p>Captura uma zona ou grava o ecrã inteiro ou parte dele. A gravação requer macOS 15 ou superior. Para parar, clica no indicador vermelho.</p></div>
+    <div class="card reveal"><div class="ic">📦</div><h3>Encomendas</h3><p>Guarda os códigos e consulta o percurso no navegador. Para receberes atualizações no notch, segue o Guia 17TRACK e usa a tua chave na app.</p></div>
+    <div class="card reveal"><div class="ic">⏻</div><h3>Energia e definições</h3><p>O botão de energia abre as Definições e os controlos para suspender, bloquear, reiniciar ou desligar o Mac.</p></div>
+  </div>
+</div></section>
+
+<section id="rosto" style="background:linear-gradient(180deg,transparent,#080a12 20%,#080a12 80%,transparent)"><div class="wrap split">
+  <div>
+    <h2 class="reveal">Desbloqueia com o rosto.</h2>
+    <p class="sub reveal">No ecrã bloqueado, o notch abre-se acima do relógio e guia-te na prova de vida. Se houver pouca luz, uma moldura clara ilumina o teu rosto.</p>
+    <ul class="list reveal">
+      <li>Segue um desafio de cada vez, como inclinar a cabeça, piscar os olhos ou sorrir.</li>
+      <li>A verificação decorre no Mac e usa o Neural Engine do Apple Silicon.</li>
+      <li>O notch recolhe-se, mostra “Reconhecido” e voltas à secretária.</li>
+    </ul>
+    <a class="btn" href="#demo" id="tryFace" style="margin-top:24px">Experimentar com o avatar ↑</a>
+  </div>
+  <div class="panel warn reveal"><b>Segurança do desbloqueio</b>
+    <p style="color:#d8cfae;margin-top:8px;font-size:15px">O reconhecimento facial é menos seguro do que a palavra-passe ou o Touch ID. Não substitui o FileVault. O uso com <code>sudo</code> é opcional. Se ativares o desbloqueio do ecrã, a app guarda a palavra-passe no Porta-chaves do Mac.</p></div>
+</div></section>
+
+<section id="android"><div class="wrap split">
+  <div class="panel reveal">
+    <div style="font-size:40px">📱⇄💻</div>
+    <h3 style="margin:10px 0 6px;font-size:24px">NotchShare para Android</h3>
+    <p style="color:var(--dim)">Uma app pequena, só para enviar e receber ficheiros com o teu Mac na mesma rede Wi‑Fi. Aparece um pedido no notch, aceitas, e o ficheiro chega.</p>
+  </div>
+  <div>
+    <h2 class="reveal">Tão simples como o AirDrop.</h2>
+    <ul class="list reveal">
+      <li>O Mac e o telemóvel encontram-se na rede local com Bonjour.</li>
+      <li>As transferências são cifradas e cada pedido exige a tua confirmação.</li>
+      <li>Funciona do menu <b>Partilhar</b> de qualquer app Android.</li>
+      <li>As pastas seguem em .zip e o Mac marca os ficheiros recebidos com o atributo de quarentena.</li>
+    </ul>
+    <p class="note">O link público do APK ainda não está disponível nesta pré-visualização. Para compilar o NotchShare, executa <code>./gradlew assembleRelease</code> em <code>android-share/</code>.</p>
+  </div>
+</div></section>
+
+<section id="instalar"><div class="wrap">
+  <h2 class="reveal">Instalar.</h2>
+  <div class="split" style="align-items:start;margin-top:28px">
+    <div class="panel reveal">
+      <h3>Requisitos</h3>
+      <table>
+        <tr><th>Mac</th><td>Apple Silicon (M1 ou superior). <b>Sem versão Intel.</b></td></tr>
+        <tr><th>Sistema</th><td>macOS 14 Sonoma ou mais recente</td></tr>
+        <tr><th>Ecrã</th><td>Recomendado: MacBook <b>com notch</b>. Sem notch aparece como pílula, mas não é a experiência pensada.</td></tr>
+      </table>
+    </div>
+    <div class="panel reveal">
+      <h3 id="codigo" style="scroll-margin-top:100px" tabindex="-1">NotchLume.pkg</h3>
+      <p class="note">O instalador inclui a app e o módulo de autenticação para sudo. Pede autorização de administrador. O PKG ainda não tem assinatura nem notarização.</p>
+      <p class="note" data-pending><strong>Em breve no GitHub Releases.</strong> A primeira versão pública do instalador ainda não está disponível.</p>
+      <a class="btn p" style="margin-top:16px" data-pkg data-available hidden>↓ NotchLume.pkg</a>
+      <p class="note">Se já tens o código e o Xcode com Swift 5.10 ou superior, executa na pasta do projeto</p>
+      <pre>./scripts/build-app.sh --install</pre>
+    </div>
+  </div>
+</div></section>
+
+<section id="faq" style="padding-top:20px"><div class="wrap" style="max-width:780px">
+  <h2 class="reveal">Perguntas</h2>
+  <details class="reveal"><summary>Funciona em Macs Intel?</summary><p>Não. O reconhecimento facial usa o Neural Engine e a app é compilada só para Apple Silicon.</p></details>
+  <details class="reveal"><summary>E em Macs sem notch?</summary><p>Abre, mas como uma pílula ao centro da barra de menus. É recomendado usar em Macs com notch.</p></details>
+  <details class="reveal"><summary>Enviam dados meus para algum lado?</summary><p>A verificação do rosto é local. Se ativares os módulos correspondentes, a app pede letras com os dados da faixa, consulta o tempo com a localização aproximada e acompanha encomendas com o código de seguimento.</p></details>
+  <details class="reveal"><summary>Posso usar o código no meu projeto?</summary><p>Sim, a licença é Apache 2.0. Tens de manter o ficheiro NOTICE e os créditos do autor visíveis em qualquer redistribuição ou obra derivada.</p></details>
+  <details class="reveal"><summary>É afiliado da Apple ou da Nothing?</summary><p>Não. "Apple", "MacBook", "Nothing" e "CMF" são marcas dos respetivos donos.</p></details>
+</div></section>
+
+<footer><div class="wrap">
+  <div><b style="color:#fff">NotchLume</b><br>Feito com Swift e SwiftUI.</div>
+  <div>Licença Apache 2.0 · © 2026 Gui - NotchLume · Créditos de <code>NOTICE</code></div>
+</div></footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const all = selector => document.querySelectorAll(selector);
+const icon = name => '<svg class="icon" aria-hidden="true"><use href="#'+name+'"/></svg>';
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+// Ativar após confirmar a primeira release pública com o ficheiro NotchLume.pkg.
+const releasePublished = true;
+if(releasePublished){
+  const repo = 'https://github.com/CPV-Admin/NotchLume';
+  all('[data-pkg]').forEach(link => {
+    link.href = repo+'/releases/latest/download/NotchLume.pkg';
+    link.setAttribute('aria-label','Descarregar o PKG do NotchLume no GitHub');
+  });
+  all('[data-pending]').forEach(el => el.hidden = true);
+  all('[data-available]').forEach(el => el.hidden = false);
+}
+
+const captions = {
+  focus:'Alterna entre Pomodoro e cronómetro. Ambos continuam a contar com o notch recolhido.',
+  capture:'Simula uma captura ou gravação dentro do MacBook. O site não acede ao teu ecrã.',
+  today:'Consulta o dia e a bateria dos dispositivos. Experimenta os temporizadores e os controlos.',
+  energy:'Abre as Definições ou simula uma ação de energia sem afetar o teu dispositivo.',
+  preferences:'Experimenta as definições. As alterações só duram até recarregares a página.',
+  powerResult:'Ações de energia simuladas.',
+  parcels:'Explora um envio fictício ou abre o guia para configurares o 17TRACK no Mac.',
+  music:'Usa o leitor ou arrasta a barra para acompanhar a letra.',
+  sound:'Ajusta o volume geral e o da aplicação enquanto a música toca.',
+  system:'Explora os recursos, o disco e o tempo por aplicação com dados de exemplo.',
+  share:'Aceita ou recusa o pedido. Não são transferidos ficheiros.',
+  face:'O avatar faz a prova de vida. A demonstração não usa a câmara.',
+  rest:'Em repouso, só fica o recorte do ecrã.'
+};
+let mode = 'music', compact = false, previousMode = 'music';
+let feedbackTimer, shareTimer, faceTimer;
+function sizePanel(){
+  if ($('notch').classList.contains('open')) $('notch').style.height = $('expanded').offsetHeight+'px';
+  else $('notch').style.height = '';
+}
+new ResizeObserver(sizePanel).observe($('expanded'));
+
+function select(next, small=false){
+  if(next !== 'capture' || !small) choosing = origin = null;
+  if(next === 'face' || next === 'rest') recording = null;
+  clearTimeout(shareTimer);
+  clearTimeout(faceTimer);
+  clearTimeout(feedbackTimer);
+  $('hud').hidden = true;
+  if(!['rest','face','preferences','powerResult'].includes(next)) previousMode = next;
+  mode = next;
+  compact = small;
+  const face = mode === 'face';
+  const open = !compact && !face && mode !== 'rest';
+  $('lock').hidden = $('facePanel').hidden = !face;
+  $('lock').className = '';
+  $('notch').className = face ? 'face' : open ? 'open' : compact ? 'small' : '';
+  $('expanded').hidden = !open;
+  $('compact').hidden = !compact;
+  $('mini').hidden = mode !== 'music';
+  $('miniVolume').hidden = mode !== 'sound';
+  $('miniStatus').hidden = mode === 'music' || mode === 'sound';
+  if(mode === 'capture') $('miniStatus').innerHTML = icon('recIcon')+'<b>Captura</b>';
+  if(mode === 'today') $('miniStatus').innerHTML = icon('sun')+'<b>16:38</b>';
+  if(mode === 'energy') $('miniStatus').innerHTML = icon('power')+'<b>Energia</b>';
+  if(mode === 'parcels') $('miniStatus').innerHTML = icon('parcel')+'<b>1 envio</b>';
+  if(mode === 'system') $('miniStatus').innerHTML = icon('gauge')+'<b>CPU 22%</b>';
+  if(mode === 'share') $('miniStatus').innerHTML = icon('tray')+'<b>Android</b>';
+  $('cut').hidden = face;
+  $('cut').ariaLabel = open ? 'Recolher painel' : 'Abrir painel';
+  $('level').hidden = mode !== 'music' && !(compact && mode === 'sound');
+  $('toggle').hidden = face;
+  $('toggle').classList.toggle('down',!open);
+  $('toggle').innerHTML = icon('up')+(open ? 'Recolher' : 'Expandir');
+  $('step').hidden = $('replay').hidden = !face;
+  all('.view').forEach(el => el.hidden = el.id !== mode);
+  all('[data-mode]').forEach(el => {
+    const current = ['preferences','powerResult'].includes(mode) ? 'energy' : mode;
+    const active = el.dataset.mode === current && el.ariaLabel !== 'Saída de som';
+    el.setAttribute('aria-pressed',active);
+  });
+  $('cap').textContent = 'Demonstração · '+captions[mode];
+  if (mode === 'share'){
+    $('choices').hidden = false;
+    $('file').textContent = 'foto.jpg · 4,2 MB';
+  }
+  if(mode === 'today' && compact) todayClock = [pomo,watch].find(clock => clock.start !== null);
+  syncCapture();
+  renderClocks();
+  if (face) startFace();
+  sizePanel();
+  if (motion.matches && mode === 'music') updatePlayer();
+}
+function togglePanel(){
+  select(previousMode,!compact && mode !== 'rest');
+}
+$('toggle').onclick = togglePanel;
+$('cut').onclick = togglePanel;
+all('[data-mode]').forEach(button => {
+  button.title = button.title || button.ariaLabel || button.textContent.trim();
+  button.onclick = () => {
+    select(button.dataset.mode);
+    if(!button.getClientRects().length){
+      document.querySelector('#dots [data-mode='+mode+']').focus({preventScroll:true});
+    }
+  };
+});
+// As ações do menu de energia afetam apenas esta demonstração.
+function openPanel(name,focus){
+  select(name);
+  $(focus).focus({preventScroll:true});
+}
+$('settingsButton').onclick = () => openPanel('preferences','parcelPrefs');
+$('faceButton').onclick = () => openPanel('face','step');
+all('[data-back]').forEach(button => button.onclick = () => openPanel('energy','settingsButton'));
+all('[data-power]').forEach(button => button.onclick = () => {
+  const results = {Suspender:'Mac em suspensão',Bloquear:'Ecrã bloqueado',Reiniciar:'Mac reiniciado',Desligar:'Mac desligado'};
+  $('actionResult').textContent = results[button.dataset.power];
+  select('powerResult');
+  document.querySelector('#powerResult button').focus({preventScroll:true});
+});
+$('dnd').onclick = () => {
+  const on = $('dnd').ariaPressed !== 'true';
+  $('dnd').ariaPressed = String(on);
+  $('dnd').querySelector('small').textContent = on ? 'Ligado' : 'Desligado';
+};
+const durations = all('.powerExtras [role=group] button');
+durations.forEach(button => button.onclick = () => {
+  const on = button.ariaPressed !== 'true';
+  durations.forEach(el => el.ariaPressed = String(on && el === button));
+  $('cap').textContent = 'Demonstração · '+(on ? 'Manter o Mac acordado · '+button.textContent : 'Suspensão automática reposta.');
+});
+all('[data-pane]').forEach(button => button.onclick = () => {
+  all('[data-pane]').forEach(el => {
+    el.ariaPressed = String(el === button);
+    $(el.dataset.pane).hidden = el !== button;
+  });
+});
+$('useLyrics').onchange = () => $('lyrics').hidden = !$('useLyrics').checked;
+$('useWeather').onchange = () => $('weather').hidden = !$('useWeather').checked;
+$('notch').onpointerenter = event => {
+  if(!choosing && $('hoverNotch').checked && event.pointerType === 'mouse' && (compact || mode === 'rest')) togglePanel();
+};
+function applyTint(){
+  const color = $('accent').value;
+  $('demo').style.setProperty('--accent',color || tracks[track][2]);
+  $('demo').style.setProperty('--day-accent',color || '#bd9179');
+}
+$('accent').onchange = applyTint;
+function guideVisible(on){
+  $('showGuide').ariaExpanded = String(on);
+  $('showGuide').textContent = on ? 'Fechar guia' : 'Guia 17TRACK';
+  $('guide').hidden = !on;
+  $('shipping').hidden = on;
+}
+$('showGuide').onclick = () => guideVisible($('guide').hidden);
+$('parcelPrefs').onclick = () => {
+  guideVisible(true);
+  openPanel('parcels','showGuide');
+};
+$('parcelRow').onclick = () => {
+  $('route').hidden = !$('route').hidden;
+  $('parcelRow').ariaExpanded = String(!$('route').hidden);
+};
+$('todayVolume').oninput = () => setVolume('general',Number($('todayVolume').value));
+for(const control of [$('brightness'),$('backlight')]){
+  control.oninput = () => {
+    progress(control,control.value);
+    const screen = control === $('brightness');
+    if(screen) document.querySelector('.wall').style.filter = 'brightness('+(0.52+control.value/100)+')';
+    else document.querySelector('.base').style.filter = 'brightness('+(0.35+control.value*0.0065)+')';
+    $('cap').textContent = 'Demonstração · '+(screen?'Brilho do ecrã':'Luz do teclado')+' · '+control.value+'%';
+  };
+}
+// Os dois painéis e a vista compacta partilham os mesmos relógios.
+const pomo = {duration:900, rest:false, sessions:0, elapsed:0, start:null};
+const watch = {elapsed:0, start:null, laps:[]};
+let selectedClock = pomo, todayClock, timerTick;
+const phaseSeconds = () => pomo.rest ? 300 : pomo.duration;
+const elapsedAt = (clock,now) => clock.elapsed + (clock.start === null ? 0 : (now-clock.start)/1000);
+function clockText(seconds,precision=false){
+  const total = Math.floor(seconds);
+  const two = n => String(n).padStart(2,'0');
+  if(total >= 3600) return Math.floor(total/3600)+':'+two(Math.floor(total/60)%60)+':'+two(total%60);
+  return Math.floor(total/60)+':'+two(total%60)+(precision ? ','+two(Math.floor(seconds*100)%100) : '');
+}
+function setText(el,text){
+  if(el.textContent !== text) el.textContent = text;
+}
+function nextPhase(now,completed){
+  if(completed && !pomo.rest) pomo.sessions++;
+  if(pomo.start !== null) pomo.start = completed ? pomo.start+(phaseSeconds()-pomo.elapsed)*1000 : now;
+  pomo.elapsed = 0;
+  pomo.rest = !pomo.rest;
+  $('focusTitle').textContent = pomo.rest ? 'Pausa merecida' : 'Tempo de concentração';
+  $('phaseLabel').textContent = $('todayPhase').textContent = pomo.rest ? 'Pausa' : 'Foco';
+  const n = pomo.sessions;
+  setText($('sessions'),n === 0 ? 'Ainda nenhuma sessão concluída' : n === 1 ? '1 sessão concluída' : n+' sessões concluídas');
+}
+function renderClocks(){
+  clearTimeout(timerTick);
+  const now = performance.now();
+  while(pomo.start !== null && elapsedAt(pomo,now) >= phaseSeconds()) nextPhase(now,true);
+  const used = elapsedAt(pomo,now), elapsed = elapsedAt(watch,now);
+  const left = clockText(Math.ceil(phaseSeconds()-used));
+  const short = clockText(elapsed);
+  setText($('remainingFocus'),left);
+  setText($('focusClock').querySelector('b'),left);
+  setText($('stopwatch').querySelector('b'),short);
+  $('progressArc').setAttribute('stroke-dashoffset',Math.min(99.9,100-used*100/phaseSeconds()));
+  const detailed = mode === 'focus' && !compact && selectedClock === watch;
+  if(detailed) setText($('watchValue'),clockText(elapsed,true));
+  const smallClock = mode === 'today' ? todayClock : selectedClock;
+  const showClock = compact && !recording && (mode === 'focus' || (mode === 'today' && !!todayClock));
+  $('miniClock').hidden = !showClock;
+  if(showClock){
+    $('miniStatus').hidden = true;
+    setText($('miniTime'),smallClock === pomo ? left : short);
+    $('miniToggle').onclick = () => toggleClock(smallClock);
+    setRunButton($('miniToggle'),smallClock,false);
+  }
+  if(pomo.start !== null || watch.start !== null || recording){
+    if(recording){
+      const time = clockText((now-recording.start)/1000);
+      all('.recTime').forEach(el => setText(el,time));
+    }
+    timerTick = setTimeout(renderClocks,detailed && watch.start !== null && !motion.matches ? 33 : 200);
+  }
+}
+function setRunButton(button,clock,withText){
+  const active = clock.start !== null;
+  const label = active ? 'Pausa' : clock.elapsed ? 'Continuar' : 'Começar';
+  const description = (active?'Pausar':label)+(clock === watch?' cronómetro':' Pomodoro');
+  if(button.title === description) return;
+  button.title = button.ariaLabel = description;
+  button.innerHTML = icon(active?'pauseIcon':'playIcon')+(withText?' '+label:'');
+}
+function updateClockControls(){
+  for(const [clock,tab,main,row,value] of [[pomo,'pomoTab','pomoPlay','focusClock','dial'],[watch,'watchTab','watchPlay','stopwatch','watchValue']]){
+    const running = clock.start !== null;
+    $(tab).classList.toggle('running',running);
+    $(tab).ariaPressed = String(clock === selectedClock);
+    $(value).classList.toggle('running',running);
+    setRunButton($(main),clock,true);
+    setRunButton($(row).querySelector('button'),clock,false);
+  }
+  $('focusClock').querySelector('i').classList.toggle('running',pomo.start !== null);
+  $('lap').disabled = watch.start === null;
+  $('pomodoro').hidden = selectedClock !== pomo;
+  $('watchPanel').hidden = selectedClock !== watch;
+  renderClocks();
+}
+function toggleClock(clock){
+  renderClocks();
+  const now = performance.now();
+  if(clock.start === null) clock.start = now;
+  else {
+    clock.elapsed = elapsedAt(clock,now);
+    clock.start = null;
+  }
+  updateClockControls();
+}
+function resetClock(clock){
+  clock.elapsed = 0;
+  clock.start = null;
+  if(clock === pomo && pomo.rest) nextPhase(performance.now(),false);
+  if(clock === watch){
+    watch.laps = [];
+    $('laps').replaceChildren();
+    $('emptyLaps').hidden = false;
+  }
+  updateClockControls();
+}
+for(const [clock,tab,play,reset,row] of [[pomo,'pomoTab','pomoPlay','pomoReset','focusClock'],[watch,'watchTab','watchPlay','watchReset','stopwatch']]){
+  const [toggle,clear] = $(row).querySelectorAll('button');
+  $(play).onclick = toggle.onclick = () => toggleClock(clock);
+  $(reset).onclick = clear.onclick = () => resetClock(clock);
+  $(tab).onclick = () => { selectedClock = clock; updateClockControls() };
+}
+all('[data-minutes]').forEach(button => button.onclick = () => {
+  pomo.duration = Number(button.dataset.minutes)*60;
+  all('[data-minutes]').forEach(el => el.ariaPressed = String(el === button));
+  resetClock(pomo);
+});
+$('skipPhase').onclick = () => { nextPhase(performance.now(),false); renderClocks() };
+$('lap').onclick = () => {
+  const total = elapsedAt(watch,performance.now());
+  const previous = watch.laps.at(-1) || 0;
+  watch.laps.push(total);
+  const li = document.createElement('li');
+  li.innerHTML = '<b>'+watch.laps.length+'</b><span>+'+clockText(total-previous,true)+'</span>'+clockText(total,true);
+  $('emptyLaps').hidden = true;
+  $('laps').prepend(li);
+  if($('laps').children.length > 4) $('laps').lastElementChild.remove();
+};
+
+
+// A seleção usa apenas coordenadas relativas ao MacBook ilustrado.
+let recording = null, choosing = null, origin = null;
+const zone = $('zoneLayer'), frame = $('zoneBox');
+const whole = {x:0,y:0,w:1,h:1};
+function drawRegion(rect){
+  for(const [prop,value] of Object.entries({left:rect.x,top:rect.y,width:rect.w,height:rect.h})){
+    frame.style[prop] = value*100+'%';
+  }
+  frame.classList.toggle('full',rect.w === 1 && rect.h === 1);
+  $('zoneSize').textContent = Math.round(rect.w*zone.clientWidth)+' × '+Math.round(rect.h*zone.clientHeight);
+}
+function showCapturePart(part){
+  for(const id of ['captureMenu','captureState','mirrorView']) $(id).hidden = id !== part;
+  sizePanel();
+}
+function syncCapture(){
+  const picking = !!choosing;
+  zone.hidden = !picking && !recording;
+  zone.classList.toggle('selecting',picking);
+  zone.tabIndex = picking ? 0 : -1;
+  $('zoneSize').hidden = !picking;
+  $('cancelZone').hidden = $('useZone').hidden = !picking;
+  if(picking){
+    $('compact').hidden = $('toggle').hidden = $('cut').hidden = true;
+    $('notch').className = '';
+    $('useZone').textContent = choosing.still ? 'Capturar' : 'Gravar zona';
+    $('cap').textContent = 'Demonstração · Arrasta para escolher a zona ou confirma a seleção. Esc cancela.';
+    drawRegion(choosing.rect);
+  }
+  $('stopHeader').hidden = !recording;
+  $('captureButton').hidden = !!recording;
+  $('miniRec').hidden = !recording || !compact;
+  if(recording){
+    drawRegion(recording.rect);
+    if(compact){
+      $('mini').hidden = $('miniVolume').hidden = $('miniStatus').hidden = $('level').hidden = true;
+      $('cap').textContent = 'Demonstração · Gravação simulada. Clica no ponto vermelho ou no tempo para parar.';
+    }
+    $('captureTitle').textContent = recording.title+' em curso';
+    $('captureSummary').textContent = 'Apenas uma simulação. O site não tem acesso ao teu ecrã.';
+    $('stopFull').hidden = false;
+    $('moreCapture').hidden = true;
+  }
+  if(mode === 'capture') showCapturePart(recording ? 'captureState' : 'captureMenu');
+}
+function beginZone(still){
+  choosing = {still,rect:{x:.16,y:.21,w:.68,h:.54}};
+  select('capture',true);
+  zone.focus({preventScroll:true});
+}
+function captureResult(title,summary){
+  recording = choosing = origin = null;
+  select('capture');
+  $('captureTitle').textContent = title;
+  $('captureSummary').textContent = summary+' · Simulação sem ficheiro real.';
+  $('stopFull').hidden = true;
+  $('moreCapture').hidden = false;
+  showCapturePart('captureState');
+  $('moreCapture').focus({preventScroll:true});
+}
+function startRecording(rect,title){
+  choosing = origin = null;
+  recording = {start:performance.now(),rect,title};
+  select('capture',true);
+  $('stopTime').focus({preventScroll:true});
+}
+function finishZone(){
+  if(!choosing) return;
+  const {still,rect} = choosing;
+  if(still) captureResult('Captura de zona concluída',$('zoneSize').textContent+' px');
+  else startRecording(rect,'Gravação de zona');
+}
+function stopRecording(){
+  if(!recording) return;
+  captureResult(recording.title+' terminada','Duração '+clockText((performance.now()-recording.start)/1000));
+}
+function cancelZone(){
+  const id = choosing.still ? 'snapArea' : 'videoArea';
+  choosing = origin = null;
+  openPanel('capture',id);
+}
+function point(event){
+  const bounds = zone.getBoundingClientRect();
+  const clamp = n => Math.min(1,Math.max(0,n));
+  return {x:clamp((event.clientX-bounds.left)/bounds.width),y:clamp((event.clientY-bounds.top)/bounds.height)};
+}
+zone.onpointerdown = event => {
+  if(!choosing || !event.isPrimary || event.button !== 0) return;
+  zone.setPointerCapture(event.pointerId);
+  origin = point(event);
+};
+zone.onpointermove = event => {
+  if(!origin || !event.isPrimary) return;
+  const end = point(event);
+  choosing.rect = {x:Math.min(origin.x,end.x),y:Math.min(origin.y,end.y),w:Math.abs(origin.x-end.x),h:Math.abs(origin.y-end.y)};
+  drawRegion(choosing.rect);
+};
+zone.onpointerup = event => {
+  if(!origin || !event.isPrimary) return;
+  zone.onpointermove(event);
+  if(frame.offsetWidth < 40 || frame.offsetHeight < 40){
+    choosing.rect = whole;
+    drawRegion(whole);
+  }
+  origin = null;
+  finishZone();
+};
+zone.onpointercancel = () => { if(choosing) cancelZone() };
+zone.onkeydown = event => {
+  if(!choosing) return;
+  if(event.key === 'Enter' || event.key === ' '){
+    event.preventDefault();
+    finishZone();
+    return;
+  }
+  if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) return;
+  event.preventDefault();
+  const rect = choosing.rect;
+  const horizontal = ['ArrowLeft','ArrowRight'].includes(event.key);
+  const position = horizontal?'x':'y', size = horizontal?'w':'h';
+  const step = ['ArrowLeft','ArrowUp'].includes(event.key) ? -.04 : .04;
+  if(event.shiftKey) rect[size] = Math.max(.16,Math.min(1-rect[position],rect[size]+step));
+  else rect[position] = Math.max(0,Math.min(1-rect[size],rect[position]+step));
+  drawRegion(rect);
+};
+$('snapArea').onclick = () => beginZone(true);
+$('videoArea').onclick = () => beginZone(false);
+$('videoFull').onclick = () => startRecording(whole,'Gravação do ecrã');
+$('cancelZone').onclick = cancelZone;
+$('useZone').onclick = finishZone;
+all('[data-stop-recording]').forEach(button => button.onclick = stopRecording);
+$('mirrorButton').onclick = () => {
+  showCapturePart('mirrorView');
+  $('cap').textContent = 'Demonstração · Espelho com avatar, sem acesso à câmara. Clica na moldura para fechar.';
+  $('mirrorView').focus({preventScroll:true});
+};
+$('mirrorView').onclick = () => openPanel('capture','mirrorButton');
+$('moreCapture').onclick = () => openPanel('capture','videoFull');
+updateClockControls();
+
+$('demo').addEventListener('keydown',event => {
+  if(event.key === 'Escape'){
+    if(choosing) return cancelZone();
+    if(mode === 'capture' && !$('mirrorView').hidden) return openPanel('capture','mirrorButton');
+    if(recording) return stopRecording();
+    if(mode === 'preferences' || mode === 'powerResult') return openPanel('energy','settingsButton');
+    if(mode === 'parcels' && !$('guide').hidden){
+      guideVisible(false);
+      $('showGuide').focus();
+      return;
+    }
+    select('rest');
+    $('toggle').focus({preventScroll:true});
+  }
+});
+
+// Trechos originais. A posição é o único relógio da letra e da barra.
+const tracks = [
+  ['Maré alta','Lia — Horizonte','#ffb18a',0,[
+    'A cidade adormece','Junto ao cais','O rio dobra a esquina','E leva os sinais',
+    'Fica só mais um pouco','Até o sol descer','Há uma luz na água','Que me faz querer voltar',
+    'Deixa a maré subir','Vou ter contigo ao mar','Na curva do horizonte','A noite vai chegar'
+  ]],
+  ['Azul','Nuno — Norte','#87dfff',185,[
+    'Antes de amanhecer','Saio pela rua','Nas janelas ainda abertas','Fica a cor da lua',
+    'Azul sobre azul','No vidro do elétrico','Atravesso a ponte','Sem saber as horas',
+    'O céu muda de tom','Vejo o dia nascer','No banco do fundo','Volto a escrever'
+  ]],
+  ['Jardim','Lia — Horizonte','#f6a4e7',306,[
+    'O jardim depois da chuva','Tem um cheiro a verão','Folhas nas escadas','Flores no chão',
+    'Vens pelo caminho','Entre a sombra e o sol','Guardo o teu sorriso','No bolso do casaco',
+    'No fim da tarde','Sob a figueira','Ficamos os dois','À espera das estrelas'
+  ]]
+];
+let track = 0, position = 26, playing = false, lastTick, ticker, lastLine;
+function format(seconds){
+  return Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0');
+}
+function progress(el, value){el.style.setProperty('--level',value+'%')}
+function paintTime(){
+  const time = Math.floor(position);
+  $('seek').value = position;
+  progress($('seek'),position/60*100);
+  $('elapsed').textContent = format(time);
+  $('remaining').textContent = '−'+format(60-time);
+  $('seek').setAttribute('aria-valuetext',format(time)+' de 1:00');
+  const lines = tracks[track][4], line = Math.min(11,Math.floor(position/5));
+  if(lastLine === line) return;
+  lastLine = line;
+  Array.from($('lyrics').children).forEach((el,i) => el.textContent = lines[line+i-1] || '');
+  $('lyrics').classList.remove('changed');
+  void $('lyrics').offsetWidth;
+  $('lyrics').classList.add('changed');
+}
+function updatePlayer(){
+  clearInterval(ticker);
+  const manual = motion.matches;
+  const title = manual ? 'Avançar 5 segundos' : playing ? 'Pausar música' : 'Reproduzir música';
+  all('[data-action=play]').forEach(button => {
+    button.ariaLabel = button.title = title;
+    button.innerHTML = icon(manual?'skip':playing?'pauseIcon':'playIcon')+(button.closest('#sound') ? ' '+title : '');
+  });
+  $('demo').classList.toggle('playing',playing);
+  $('quiet').hidden = playing;
+  $('activeApp').hidden = !playing;
+  if (manual){
+    const button = $('sound').querySelector('[data-action=play]');
+    button.innerHTML = playing ? 'Parar simulação' : 'Simular app a tocar';
+    button.ariaLabel = button.title = button.textContent;
+    if(mode === 'music') $('cap').textContent = 'Demonstração · Avança 5 segundos de cada vez ou arrasta a barra.';
+  }
+  if(playing && !manual){
+    lastTick = performance.now();
+    ticker = setInterval(tick,100);
+  }
+  paintTime();
+}
+function changeTrack(direction){
+  if(direction === 1 && $('random').ariaPressed === 'true') direction += Math.floor(Math.random()*2);
+  track = (track+direction+tracks.length)%tracks.length;
+  const [name,artist,,hue] = tracks[track];
+  $('track').textContent = name;
+  $('artist').textContent = artist;
+  applyTint();
+  all('.cover').forEach(el => el.style.filter = 'hue-rotate('+hue+'deg)');
+  position = 0;
+  lastLine = null;
+  paintTime();
+}
+function advance(amount){
+  position += amount;
+  if(position >= 60){
+    const overflow = position%60;
+    if($('loop').ariaPressed !== 'true') changeTrack(1);
+    position = overflow;
+  }
+  paintTime();
+}
+function tick(){
+  const now = performance.now();
+  advance((now-lastTick)/1000);
+  lastTick = now;
+}
+all('[data-action=play]').forEach(button => button.onclick = () => {
+  if(motion.matches && !button.closest('#sound')) return advance(5);
+  if(playing && !motion.matches) tick();
+  playing = !playing;
+  updatePlayer();
+});
+all('[data-action=prev],[data-action=next]').forEach(button => button.onclick = () => changeTrack(button.dataset.action === 'prev' ? -1 : 1));
+all('#random,#loop').forEach(button => button.onclick = () => button.ariaPressed = String(button.ariaPressed !== 'true'));
+$('seek').oninput = e => {
+  position = Number(e.target.value);
+  lastTick = performance.now();
+  paintTime();
+};
+
+// O misturador só escreve nos controlos da demonstração.
+const saved = {general:25, appVolume:72};
+function setVolume(channel,value,feedback=true){
+  const general = channel === 'general';
+  if(value) saved[channel] = value;
+  $(channel).value = value;
+  progress($(channel),value);
+  $(channel+'Value').value = value+'%';
+  all('[data-mute="'+channel+'"]').forEach(button => {
+    button.innerHTML = icon(value ? general?'speaker':'note' : 'mute');
+    button.ariaLabel = (value ? 'Silenciar ' : 'Repor ')+(general?'volume geral':'Música');
+  });
+  if(!general) return;
+  $('todayVolume').value = value;
+  progress($('todayVolume'),value);
+  $('volume').value = value;
+  progress($('volume'),value);
+  $('percent').textContent = document.querySelector('#miniVolume b').textContent = value+'%';
+  all('#miniVolume use,#hud use').forEach(el => el.setAttribute('href',value?'#speaker':'#mute'));
+  progress(document.querySelector('#miniVolume .meter'),value);
+  progress(document.querySelector('#hud .meter'),value);
+  if(!feedback || motion.matches) return;
+  clearTimeout(feedbackTimer);
+  if(compact && mode === 'music'){
+    $('mini').hidden = true;
+    $('miniVolume').hidden = false;
+    feedbackTimer = setTimeout(() => {
+      $('mini').hidden = false;
+      $('miniVolume').hidden = true;
+    },1450);
+  } else if(mode === 'music'){
+    $('hud').hidden = false;
+    feedbackTimer = setTimeout(() => $('hud').hidden = true,1450);
+  }
+}
+all('#volume,#general,#appVolume').forEach(input => input.oninput = () =>
+  setVolume(input.id === 'appVolume' ? input.id : 'general',Number(input.value)));
+all('[data-mute]').forEach(button => button.onclick = () => {
+  const name = button.dataset.mute;
+  setVolume(name,Number($(name).value) ? 0 : saved[name]);
+});
+
+$('gauges').innerHTML = [['CPU',22],['RAM',70],['GPU',48],['NPU',0]].map(([label,n]) =>
+  '<div><div class="ring"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28" stroke="#ffffff24"/>'+
+  '<circle cx="32" cy="32" r="28" stroke="'+(n<50?'#65ea9c':'#ffda50')+'" pathLength="100" stroke-dasharray="'+n+' 100"/></svg>'+
+  n+'%</div>'+label+(label === 'RAM'?'<small>16,8/24 GB</small>':'')+'</div>').join('');
+$('apps').innerHTML = [['computer','Xcode',96],['gauge','Safari',62],['note','Música',38],['tray','Finder',14]].map(([glyph,name,minutes]) =>
+  '<div class="spread"><span>'+icon(glyph)+name+'</span><span>'+(minutes>=60?'1 h ':'')+minutes%60+' min</span></div>'+
+  '<div class="meter" style="--level:'+minutes/96*100+'%"></div>').join('');
+for(const button of [$('appsToday'),$('disks')]) button.onclick = () => {
+  const apps = button === $('appsToday');
+  $('storage').hidden = apps;
+  $('apps').hidden = !apps;
+  $('appsToday').ariaPressed = String(apps);
+  $('disks').ariaPressed = String(!apps);
+};
+
+function decide(accepted){
+  const result = accepted ? 'foto.jpg recebida' : 'Pedido recusado';
+  $('file').textContent = result;
+  $('choices').hidden = true;
+  $('toggle').focus({preventScroll:true});
+  if(!motion.matches) shareTimer = setTimeout(() => {
+    select('share',true);
+    $('miniStatus').innerHTML = icon('tray')+'<b>'+(accepted ? 'Recebida' : 'Recusado')+'</b>';
+    $('cap').textContent = 'Demonstração · '+result+'. Expande para repetir.';
+  },1600);
+}
+$('accept').onclick = () => decide(true);
+$('decline').onclick = () => decide(false);
+
+// Um único passo agendado, cancelado sempre que se troca de modo.
+const gestures = [
+  {text:'Inclina a cabeça para um ombro e volta', tilt:true},
+  {text:'Sorri 🙂', smile:true, pose:'0% 100%'},
+  {text:'Pisca os olhos', pose:'100% 100%', duration:200},
+  {text:'Vira a cabeça e volta ao centro', pose:'100% 0%'}
+];
+let gesture = -1, phase, paused;
+function startFace(){
+  gesture = (gesture+1)%gestures.length;
+  phase = 0;
+  paused = false;
+  showPhase();
+}
+function showPhase(){
+  clearTimeout(faceTimer);
+  if(phase === 6){
+    const focused = $('controls').contains(document.activeElement);
+    select('rest');
+    $('level').hidden = true;
+    $('replay').hidden = false;
+    $('cap').textContent = 'Demonstração · Ecrã desbloqueado. Repete para experimentar outro desafio.';
+    if(focused) $('replay').focus({preventScroll:true});
+    return;
+  }
+  const done = phase === 5;
+  $('lock').className = done ? 'success' : phase >= 3 ? 'lit warm' : phase ? 'lit' : '';
+  const challenge = gestures[gesture];
+  $('notch').classList.toggle('confirmed',done);
+  $('portrait').classList.toggle('tilt',phase === 3 && !!challenge.tilt);
+  $('portrait').style.backgroundPosition = phase === 3 && challenge.pose ? challenge.pose : '0% 0%';
+  $('verdict').textContent = done ? 'Reconhecido' : 'Desbloquear';
+  $('instruction').classList.toggle('smile',phase >= 2 && !!challenge.smile);
+  $('instruction').textContent = done ? '' : phase < 2 ? 'Olha para a câmara e pisca os olhos' : '(1/1) '+challenge.text;
+  $('step').innerHTML = motion.matches ? (done?'Entrar':'Avançar') : paused ? icon('playIcon')+' Retomar' : icon('pauseIcon')+' Pausar';
+  if(!paused && !motion.matches){
+    const delay = [1200,1550,1150,challenge.duration || 1450,900,1750][phase];
+    faceTimer = setTimeout(() => {phase++;showPhase()},delay);
+  }
+}
+$('step').onclick = () => {
+  if(motion.matches) phase++;
+  else paused = !paused;
+  showPhase();
+};
+$('replay').onclick = () => select('face');
+motion.addEventListener('change',() => {
+  playing = false;
+  updatePlayer();
+  if(mode === 'face') showPhase();
+  else if(mode === 'music') select(mode,compact);
+});
+changeTrack(0);
+position = 26;
+updatePlayer();
+setVolume('general',25,false);
+setVolume('appVolume',72,false);
+select('music');
+
+$('tryFace').onclick = () => {
+  select('face');
+  document.querySelector('#dots [data-mode=face]').focus({preventScroll:true});
+};
+const io=new IntersectionObserver(e=>e.forEach(x=>{if(x.isIntersecting){x.target.classList.add("in");io.unobserve(x.target)}}),{threshold:.12});
+document.querySelectorAll(".reveal").forEach(el=>io.observe(el));
+</script>
+</body>
+</html>
