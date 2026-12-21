@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="island_description">Mostra a ilha da NotchLume à volta da câmara: relógio com segundos, bateria, música (deslizar muda de faixa), Hoje, notas e partilha de ficheiros. Não lê o conteúdo do ecrã: só precisa disto para desenhar por cima da barra de estado e receber os toques.</string>
+</resources>

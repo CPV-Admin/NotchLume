@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>NotchLume</title>
+    <welcome file="welcome.html" mime-type="text/html"/>
+    <conclusion file="conclusion.html" mime-type="text/html"/>
+    <options customize="never" require-scripts="true" hostArchitectures="arm64"/>
+    <domains enable_localSystem="true" enable_anywhere="false" enable_currentUserHome="false"/>
+    <os-version min="14.0"/>
+    <choices-outline><line choice="default"/></choices-outline>
+    <choice id="default" visible="false"><pkg-ref id="app.notchlume.pkg"/></choice>
+    <pkg-ref id="app.notchlume.pkg" auth="root">NotchLume-component.pkg</pkg-ref>
+</installer-gui-script>

@@ -1,0 +1,5 @@
+#!/bin/bash
+# Fecha o NotchLume e a FaceNotch antiga antes de as substituir (o módulo Rosto já vem no NotchLume).
+pkill -x NotchLume 2>/dev/null || true
+pkill -x FaceNotch 2>/dev/null || true
+exit 0

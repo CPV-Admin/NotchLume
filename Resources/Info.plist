@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>pt-PT</string>
+	<key>CFBundleDisplayName</key>
+	<string>NotchLume</string>
+	<key>CFBundleExecutable</key>
+	<string>NotchLume</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>app.notchlume</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>NotchLume</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>O NotchLume deteta os teus fones quando abres a caixa, emparelha-os e lê a bateria e as definições deles.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>O NotchLume usa a rede local para enviar e receber ficheiros do teu telemóvel.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_notchlume._tcp</string>
+	</array>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>O NotchLume pergunta à Música e ao Spotify que faixa está a tocar e envia-lhes os comandos de reprodução.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>O NotchLume mostra no notch os próximos eventos do teu calendário e os links das videochamadas.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>O NotchLume mostra no notch os próximos eventos do teu calendário e os links das videochamadas.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>O NotchLume usa a câmara só para o espelho do notch, enquanto o tens aberto. Nada é gravado.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>O NotchLume ouve o som que está a tocar só para pôr as barras do notch a dançar ao ritmo da música. Nada é gravado.</string>
+	<key>NSFocusStatusUsageDescription</key>
+	<string>O NotchLume mostra uma lua no notch quando o Não Incomodar está ligado.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>O NotchLume usa a tua localização aproximada (cerca de 1 km) para mostrar o tempo no separador Hoje.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>O NotchLume usa a tua localização aproximada (cerca de 1 km) para mostrar o tempo no separador Hoje.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>app.notchlume</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>notchlume</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSHumanReadableCopyright</key>
+	<string>NotchLume</string>
+</dict>
+</plist>

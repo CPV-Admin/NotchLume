@@ -1,0 +1,14 @@
+NotchLume
+Copyright 2026 Gui
+
+Este produto inclui software desenvolvido por Gui — NotchLume.
+Crédito a manter: "Gui - NotchLume".
+
+Licenciado sob a Apache License, Version 2.0. Ao redistribuíres este software, ou obras derivadas,
+tens de manter este ficheiro NOTICE (ou o seu conteúdo, num local visível da documentação ou da
+interface) e a nota de autoria acima.
+
+Agradecimentos e referências
+- Letras: LRCLIB (lrclib.net) e, em segundo plano, NetEase Cloud Music (API pública não oficial).
+- Meteorologia: Open-Meteo.
+- Técnica de janelas por cima do ecrã de bloqueio: SkyLightWindow (conceito).

@@ -1,0 +1,26 @@
+#!/bin/bash
+# Dono root (o módulo PAM só confia num executável que ninguém sem privilégios possa alterar),
+# remove a FaceNotch antiga (os dados e preferências ficam) e abre o NotchLume.
+APP=/Applications/NotchLume.app
+PAM=/usr/local/lib/pam/pam_facenotch.so
+chown -R root:wheel "$APP" "$PAM"
+chmod -R go-w "$APP"
+chmod 444 "$PAM"
+
+# A FaceNotch antiga: sai o app (o sudo_local continua a apontar para o mesmo módulo, agora do NotchLume).
+rm -rf /Applications/FaceNotch.app
+pkgutil --forget com.facenotch.pkg >/dev/null 2>&1 || true
+
+# Mensagem do ecrã de bloqueio: só se for a da FaceNotch ou não houver nenhuma.
+LW=/Library/Preferences/com.apple.loginwindow
+CUR=$(defaults read "$LW" LoginwindowText 2>/dev/null || true)
+if [[ "$CUR" == FaceNotch:* ]]; then
+  defaults write "$LW" LoginwindowText -string "NotchLume: mexe no rato, olha para a câmara e pisca os olhos."
+fi
+
+USER_NAME=$(stat -f%Su /dev/console)
+if [[ -n "$USER_NAME" && "$USER_NAME" != "root" && "$USER_NAME" != "loginwindow" ]]; then
+  USER_ID=$(id -u "$USER_NAME")
+  launchctl asuser "$USER_ID" sudo -u "$USER_NAME" open "$APP" || true
+fi
+exit 0
