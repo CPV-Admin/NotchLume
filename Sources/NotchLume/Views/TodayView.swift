@@ -1,4 +1,5 @@
 import AppKit
+import Charts
 import SwiftUI
 
 private let ptPT = Locale(identifier: "pt_PT")
@@ -575,9 +576,20 @@ private struct ForecastView: View {
     @EnvironmentObject private var weather: WeatherStore
     let accent: Color
     let onBack: () -> Void
+    @State private var selected: Date?
     private let rain = Color(red: 0.45, green: 0.75, blue: 1)
 
     var body: some View {
+        if let day = weather.days.first(where: { $0.id == selected }) {
+            HourlyView(day: day, place: weather.report?.place, accent: accent,
+                       onBack: { withAnimation(NotchViewModel.panelSpring) { selected = nil } })
+                .transition(.opacity.combined(with: .scale(scale: 0.98)))
+        } else {
+            week
+        }
+    }
+
+    private var week: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Button(action: onBack) {
@@ -605,7 +617,10 @@ private struct ForecastView: View {
                     .frame(maxWidth: .infinity, minHeight: 90)
             } else {
                 HStack(spacing: 6) {
-                    ForEach(Array(weather.days.prefix(7).enumerated()), id: \.element.id) { i, d in column(d, today: i == 0) }
+                    ForEach(Array(weather.days.prefix(7).enumerated()), id: \.element.id) { i, d in
+                        Button { withAnimation(NotchViewModel.panelSpring) { selected = d.id } } label: { column(d, today: i == 0) }
+                            .buttonStyle(.plain)
+                    }
                 }
             }
         }
@@ -639,12 +654,135 @@ private struct ForecastView: View {
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(today ? 0.1 : 0.05)))
+        .contentShape(RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .ignore)
+        .accessibilityHint("Mostra o gráfico por horas")
         .accessibilityLabel("\(today ? "Hoje" : Self.weekday(d.date)), \(WeatherStore.summary(code: d.code)), máxima \(Int(d.high.rounded())) graus, mínima \(Int(d.low.rounded())), chuva \(d.rainChance ?? 0) por cento, humidade \(d.humidity ?? 0) por cento")
     }
 
     private static func weekday(_ date: Date) -> String {
         let s = date.formatted(.dateTime.weekday(.abbreviated).locale(ptPT))
         return s.prefix(1).uppercased() + s.dropFirst().replacingOccurrences(of: ".", with: "")
+    }
+}
+
+
+/// Gráfico por horas de um dia: temperatura em cima; chuva (barras) e humidade (linha) em baixo.
+private struct HourlyView: View {
+    let day: WeatherStore.Day
+    let place: String?
+    let accent: Color
+    let onBack: () -> Void
+    @State private var hover: Int?
+    private let rain = Color(red: 0.45, green: 0.75, blue: 1)
+    private let ticks = [0, 3, 6, 9, 12, 15, 18, 21]
+
+    private var title: String {
+        let d = day.date.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).locale(ptPT))
+        return d.prefix(1).uppercased() + d.dropFirst() + (place.map { " · \($0)" } ?? "")
+    }
+    private var nowHour: Int? {
+        Calendar.current.isDateInToday(day.date) ? Calendar.current.component(.hour, from: Date()) : nil
+    }
+    private var shown: WeatherStore.Hour? {
+        day.hours.first { $0.hour == (hover ?? nowHour ?? 12) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Button(action: onBack) {
+                    Label("Voltar", systemImage: "chevron.left")
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .padding(.horizontal, 9).padding(.vertical, 4)
+                        .background(Capsule().fill(Color.white.opacity(0.1)))
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Color.white.opacity(0.75)).lineLimit(1)
+                Spacer()
+                if let h = shown {
+                    HStack(spacing: 8) {
+                        Text(String(format: "%02dh", h.hour)).foregroundStyle(accent)
+                        Text("\(Int(h.temperature.rounded()))°").bold()
+                        Label("\(h.rainChance)%", systemImage: "umbrella.fill").foregroundStyle(rain)
+                        Label("\(h.humidity)%", systemImage: "humidity.fill").foregroundStyle(Color.white.opacity(0.6))
+                    }
+                    .labelStyle(TightLabelStyle())
+                    .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
+                }
+            }
+            if day.hours.isEmpty {
+                Text("Sem dados por hora para este dia.")
+                    .font(.system(size: 11)).foregroundStyle(Color.white.opacity(0.5))
+                    .frame(maxWidth: .infinity, minHeight: 90)
+            } else {
+                temperatureChart.frame(height: 64)
+                rainChart.frame(height: 52)
+            }
+        }
+    }
+
+    private func axisLabel(_ t: String) -> some View {
+        Text(t).font(.system(size: 9, weight: .medium).monospacedDigit()).foregroundStyle(Color.white.opacity(0.4))
+            .padding(.leading, 2)
+    }
+
+    private func xAxis(labels: Bool) -> some AxisContent {
+        AxisMarks(values: ticks) { v in
+            AxisGridLine().foregroundStyle(Color.white.opacity(0.06))
+            if labels, let h = v.as(Int.self) {
+                AxisValueLabel { Text("\(h)h").font(.system(size: 9)).foregroundStyle(Color.white.opacity(0.4)) }
+            }
+        }
+    }
+
+    private var temperatureChart: some View {
+        let lo = (day.hours.map(\.temperature).min() ?? 0).rounded(.down) - 1
+        let hi = (day.hours.map(\.temperature).max() ?? 0).rounded(.up) + 1
+        return Chart {
+            ForEach(day.hours) { h in
+                AreaMark(x: .value("Hora", h.hour), yStart: .value("Base", lo), yEnd: .value("°C", h.temperature))
+                    .foregroundStyle(LinearGradient(colors: [accent.opacity(0.35), accent.opacity(0.02)], startPoint: .top, endPoint: .bottom))
+                    .interpolationMethod(.catmullRom)
+                LineMark(x: .value("Hora", h.hour), y: .value("°C", h.temperature))
+                    .foregroundStyle(accent).lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .interpolationMethod(.catmullRom)
+            }
+            if let n = hover ?? nowHour {
+                RuleMark(x: .value("Hora", n)).foregroundStyle(Color.white.opacity(0.35))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            }
+        }
+        .chartXScale(domain: 0...23)
+        .chartYScale(domain: lo...hi)
+        .chartXAxis { xAxis(labels: false) }
+        .chartYAxis(.hidden)
+        .overlay(alignment: .topLeading) { axisLabel("\(Int(hi))°") }
+        .overlay(alignment: .bottomLeading) { axisLabel("\(Int(lo))°") }
+        .chartXSelection(value: $hover)
+    }
+
+    private var rainChart: some View {
+        Chart {
+            ForEach(day.hours) { h in
+                BarMark(x: .value("Hora", h.hour), y: .value("Chuva", h.rainChance), width: .fixed(7))
+                    .foregroundStyle(rain.opacity(0.75)).cornerRadius(2)
+                LineMark(x: .value("Hora", h.hour), y: .value("Humidade", h.humidity), series: .value("Série", "Humidade"))
+                    .foregroundStyle(Color.white.opacity(0.55)).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                    .interpolationMethod(.catmullRom)
+            }
+            if let n = hover ?? nowHour {
+                RuleMark(x: .value("Hora", n)).foregroundStyle(Color.white.opacity(0.35))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            }
+        }
+        .chartXScale(domain: 0...23)
+        .chartYScale(domain: 0...100)
+        .chartXAxis { xAxis(labels: true) }
+        .chartYAxis(.hidden)
+        .chartXSelection(value: $hover)
     }
 }

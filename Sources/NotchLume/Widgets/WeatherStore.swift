@@ -47,7 +47,17 @@ final class WeatherStore: NSObject, ObservableObject {
         var low: Double
         var rainChance: Int?
         var humidity: Int?
+        var hours: [Hour] = []
         var id: Date { date }
+    }
+
+    /// Uma hora da previsão (média dos modelos).
+    struct Hour: Equatable, Identifiable {
+        var hour: Int
+        var temperature: Double
+        var rainChance: Int
+        var humidity: Int
+        var id: Int { hour }
     }
     @Published private(set) var failed = false
 
@@ -161,6 +171,7 @@ final class WeatherStore: NSObject, ObservableObject {
             .init(name: "current", value: "temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m"),
             .init(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,relative_humidity_2m_mean"),
             .init(name: "timezone", value: "auto"),
+            .init(name: "hourly", value: "temperature_2m,precipitation_probability,relative_humidity_2m"),
             .init(name: "models", value: "ecmwf_ifs025,icon_seamless,gfs_seamless"),
             .init(name: "forecast_days", value: "7"),
         ]
@@ -186,6 +197,19 @@ final class WeatherStore: NSObject, ObservableObject {
                 f.dateFormat = "yyyy-MM-dd"
                 // Média de vários modelos (ECMWF, ICON, GFS): suaviza o erro de um só.
                 let d = decoded.daily
+                let hourly = decoded.hourly
+                var byDay: [String: [Hour]] = [:]
+                if let hr = hourly {
+                    for (i, t) in hr.time.enumerated() where t.count >= 13 {
+                        let temps = hr.values("temperature_2m", i)
+                        guard !temps.isEmpty, let h = Int(t.dropFirst(11).prefix(2)) else { continue }
+                        func avg(_ k: String) -> Double { let v = hr.values(k, i); return v.isEmpty ? 0 : v.reduce(0, +) / Double(v.count) }
+                        byDay[String(t.prefix(10)), default: []].append(Hour(
+                            hour: h, temperature: temps.reduce(0, +) / Double(temps.count),
+                            rainChance: Int(avg("precipitation_probability").rounded()),
+                            humidity: Int(avg("relative_humidity_2m").rounded())))
+                    }
+                }
                 self.days = d.time.enumerated().compactMap { i, t in
                     guard let date = f.date(from: t) else { return nil }
                     let codes = d.values("weather_code", i).map { Int($0.rounded()) }
@@ -196,7 +220,8 @@ final class WeatherStore: NSObject, ObservableObject {
                     return Day(date: date, code: code,
                                high: avg("temperature_2m_max") ?? 0, low: avg("temperature_2m_min") ?? 0,
                                rainChance: avg("precipitation_probability_max").map { Int($0.rounded()) },
-                               humidity: avg("relative_humidity_2m_mean").map { Int($0.rounded()) })
+                               humidity: avg("relative_humidity_2m_mean").map { Int($0.rounded()) },
+                               hours: byDay[t] ?? [])
                 }
                 if let today = self.days.first, var r = self.report {
                     r.high = today.high; r.low = today.low; r.rainChance = today.rainChance
@@ -326,7 +351,7 @@ private struct OpenMeteo: Decodable {
         let relative_humidity_2m: Int?
     }
     /// Com vários modelos, cada variável vem com o nome do modelo no fim (temperature_2m_max_icon_seamless…).
-    struct Daily: Decodable {
+    struct Series: Decodable {
         let time: [String]
         private let series: [String: [Double?]]
         private struct Key: CodingKey {
@@ -350,5 +375,6 @@ private struct OpenMeteo: Decodable {
         }
     }
     let current: Current
-    let daily: Daily
+    let daily: Series
+    let hourly: Series?
 }
