@@ -31,14 +31,22 @@ final class EnrollmentModel: ObservableObject {
     private var liveness: LivenessSession?
     private var yawSign: Double?
     private var firstTime = true
+    private var lastSeen: TimeInterval?           // última vez que se viu um rosto
+    private var run = 0                           // identifica o registo atual (thread principal)
+    /// Sem rosto durante este tempo, desiste e larga a câmara.
+    static let noFaceLimit: TimeInterval = 20
+    /// Limite para o registo inteiro.
+    static let totalLimit: TimeInterval = 150
     private var lowLight = LowLightDetector(threshold: 0.22)
 
-    var running: Bool { [.capturing, .calibrating, .liveness].contains(phase) }
+    var running: Bool { running(phase) }
+    private func running(_ p: Phase) -> Bool { [.capturing, .calibrating, .liveness].contains(p) }
 
     func begin() {
         guard !running else { return }
         firstTime = !ProfileStore.shared.isEnrolled
         if name.trimmingCharacters(in: .whitespaces).isEmpty { name = firstTime ? "Normal" : "Aparência \((ProfileStore.shared.profile?.appearances.count ?? 0) + 1)" }
+        lastSeen = nil; run += 1
         samples = []; last = 0; calibrator = DirectionCalibrator(); liveness = nil
         yawSign = firstTime ? nil : ProfileStore.shared.profile?.yawSignForUserLeft
         angled = Array(repeating: [], count: 8); captureStart = nil; sectors = Array(repeating: 0, count: 8)
@@ -53,8 +61,14 @@ final class EnrollmentModel: ObservableObject {
             phase = .failed("A câmara está ocupada. Tenta daqui a pouco.")
             return
         }
-        phase = qPhase
         instruction = firstTime ? "Olha em frente" : "Olha de frente para a câmara"
+        phase = qPhase
+        let current = run
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.totalLimit) { [weak self] in
+            guard let self, self.run == current, self.running else { return }
+            self.cancel()
+            self.phase = .failed("O registo demorou demasiado. Tenta de novo.")
+        }
     }
 
     func cancel() {
@@ -90,6 +104,13 @@ final class EnrollmentModel: ObservableObject {
     private func frame(_ pb: CVPixelBuffer, _ face: FaceSummary?, _ t: TimeInterval) {
         if lowLight.update(luma: FrameBrightness.meanLuma(pb), time: t) {
             DispatchQueue.main.async { self.lightOn() }
+        }
+        if face != nil || lastSeen == nil { lastSeen = t }
+        if running(qPhase), t - (lastSeen ?? t) > Self.noFaceLimit {
+            engine.end()
+            publish(.failed("Não vi nenhum rosto. Tenta de novo."))
+            DispatchQueue.main.async { self.lightOff() }
+            return
         }
         switch qPhase {
         case .capturing:
@@ -163,7 +184,7 @@ final class EnrollmentModel: ObservableObject {
                 liveness = LivenessSession(steps: LivenessSession.singleRandomStep(), yawSignForUserLeft: session.yawSignForUserLeft)
                 publish(nil, m + " — outra vez…")
             default:
-                publish(nil, session.state.message)
+                publish(nil, session.prompt)
             }
         default:
             break

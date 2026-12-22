@@ -54,6 +54,10 @@ public struct LivenessParameters {
     public var wrongSideFrames = 5
     /// Tempo máximo para cumprir cada desafio, a contar de quando aparece.
     public var stepTimeout = 2.5
+    /// O sorriso tem mais tempo: pode ser preciso ficar sério primeiro.
+    public var smileTimeout = 4.0
+    /// Quanto tempo o sorriso tem de se manter para contar.
+    public var smileHold = 0.25
     /// Variação mínima do nariz relativo ao contorno numa viragem (paralaxe 3D).
     public var minParallax = 0.04
     public init() {}
@@ -88,6 +92,12 @@ public final class LivenessSession {
     private var poseSamples: [String: [Double]] = [:]
     private var poseReached = false
     private var smileLiftBase: Double?
+    private var smileCalibration: [Bool] = []   // leituras do detetor durante a calibração
+    private var smiledAtStart = false           // já sorria ao calibrar (ou é uma foto sorridente)
+    private var neutralSeen = false             // já vimos a cara séria: só então o detetor conta
+    private var neutralStreak = 0
+    private var smileSince: TimeInterval?
+    private var smileFrames = 0
     private var lastSmile: Bool?
     private var bestAmount = 0.0
     private var midFrames = 0          // frames entre aberto e fechado no piscar atual
@@ -114,6 +124,14 @@ public final class LivenessSession {
         var rng = SystemRandomNumberGenerator()
         let turn: LivenessStep = Bool.random(using: &rng) ? .turnLeft : .turnRight
         return [LivenessStep.blink, turn].shuffled(using: &rng)
+    }
+
+    /// Texto a mostrar: igual ao do estado, mas pede a cara séria a quem já estava a sorrir.
+    public var prompt: String {
+        if case .performing(.smile, let i, let n) = state, smiledAtStart, !neutralSeen {
+            return "(\(i + 1)/\(n)) Fica sério e depois sorri 🙂"
+        }
+        return state.message
     }
 
     private var isFinished: Bool {
@@ -174,12 +192,16 @@ public final class LivenessSession {
             for (k, v) in [("nv", face.noseVertical), ("mw", face.mouthWidth), ("mo", face.mouthOpen), ("ml", face.mouthLift), ("roll", face.eyeLineAngle)] {
                 if let v { poseSamples[k, default: []].append(v) }
             }
+            if let sm = face.smiling { smileCalibration.append(sm) }
             if t - (calibrationStart ?? t) >= params.calibrationDuration, samples.count >= 5 {
                 let sorted = samples.sorted()
                 baseline = sorted[sorted.count / 2]
                 if noseSamples.count >= 3 { noseBase = noseSamples.sorted()[noseSamples.count / 2] }
                 func med(_ k: String) -> Double? { poseSamples[k].flatMap { $0.count >= 3 ? $0.sorted()[$0.count / 2] : nil } }
                 poseBase[.lookUp] = med("nv"); poseBase[.lookDown] = med("nv"); poseBase[.nod] = med("nv")
+                let smiles = smileCalibration.filter { $0 }.count
+                smiledAtStart = smiles * 2 > smileCalibration.count
+                neutralSeen = !smileCalibration.isEmpty && !smiledAtStart
                 poseBase[.smile] = med("mw"); smileLiftBase = med("ml"); poseBase[.openMouth] = med("mo"); poseBase[.tilt] = med("roll")
                 stepIndex = 0
                 stepStart = t
@@ -197,7 +219,8 @@ public final class LivenessSession {
         if isFinished { return frontal && eyesOpen }
 
         // 2) Desafios (janela curta por desafio)
-        if let s0 = stepStart, t - s0 > params.stepTimeout {
+        let limit = steps[stepIndex] == .smile ? params.smileTimeout : params.stepTimeout
+        if let s0 = stepStart, t - s0 > limit {
             coreLog.notice("Desafio \(self.steps[self.stepIndex].rawValue, privacy: .public) falhou por tempo: melhor \(self.bestAmount, format: .fixed(precision: 2)) (1 = limiar), atingido=\(self.poseReached), sorriso=\(String(describing: self.lastSmile), privacy: .public)")
             state = .failed("Demoraste demasiado. Tenta de novo.")
             return false
@@ -224,7 +247,22 @@ public final class LivenessSession {
             } else if eyesOpen {
                 midFrames = 0
             }
-        case .lookUp, .lookDown, .smile, .openMouth, .tilt, .nod:
+        case .smile:
+            // Basta sorrir e manter um instante; não é preciso voltar à cara séria.
+            // A mudança (sério → sorriso) é que prova que não é uma foto sorridente.
+            if abs(face.yaw) > params.centerYaw * 2 {
+                smileSince = nil; smileFrames = 0
+            } else if let amount = poseAmount(step, face) {
+                bestAmount = max(bestAmount, amount)
+                if amount >= 1 {
+                    if smileSince == nil { smileSince = t; smileFrames = 0 }
+                    smileFrames += 1
+                    if t - (smileSince ?? t) >= params.smileHold, smileFrames >= 3 { completed = true; smileSince = nil }
+                } else if amount < 0.6 {
+                    smileSince = nil; smileFrames = 0
+                }
+            }
+        case .lookUp, .lookDown, .openMouth, .tilt, .nod:
             // Gesto: afastar-se claramente da referência e depois voltar.
             if let amount = poseAmount(step, face) {
                 bestAmount = max(bestAmount, amount)
@@ -266,7 +304,7 @@ public final class LivenessSession {
             state = stepIndex >= steps.count ? .passed
                 : .performing(steps[stepIndex], index: stepIndex, total: steps.count)
         }
-        return frontal && eyesOpen && !turnReached && !poseReached && blinkClosedAt == nil
+        return frontal && eyesOpen && !turnReached && !poseReached && smileSince == nil && blinkClosedAt == nil
     }
 
     private func zip2(_ a: Double?, _ b: Double?) -> (Double, Double)? {
@@ -283,13 +321,17 @@ public final class LivenessSession {
         case .lookDown:   return face.noseVertical.map { ($0 - base) / max(base, 0.05) / 0.15 }
         case .nod:        return face.noseVertical.map { abs($0 - base) / max(base, 0.05) / 0.15 }
         case .smile:
-            // Detetor de sorriso da Apple; se não correu neste frame, mantém o último valor.
-            if let sm = face.smiling { lastSmile = sm }
-            if lastSmile == true { return 1.2 }
             // Largura da boca (+6 %) OU cantos a subir (+0,06): basta um dos dois.
             let byWidth = poseBase[.smile] == nil ? 0 : face.mouthWidth.map { ($0 - base) / max(base, 0.05) / 0.06 } ?? 0
             let byLift = zip2(face.mouthLift, smileLiftBase).map { ($0 - $1) / 0.06 } ?? 0
-            return max(byWidth, byLift)
+            // Detetor de sorriso da Apple; se não correu neste frame, mantém o último valor.
+            if let sm = face.smiling {
+                lastSmile = sm
+                neutralStreak = sm ? 0 : neutralStreak + 1
+                // Quem começou a sorrir tem de mexer mesmo a boca, para o ruído do detetor não bastar.
+                if neutralStreak >= 2, !smiledAtStart || min(byWidth, byLift) <= -0.4 { neutralSeen = true }
+            }
+            return max(byWidth, byLift, lastSmile == true && neutralSeen ? 1.2 : 0)
         case .openMouth:  return face.mouthOpen.map { ($0 - base) / 0.25 }
         case .tilt:
             var d = face.eyeLineAngle - base

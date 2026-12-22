@@ -171,7 +171,6 @@ private struct FaceEnrollPane: View {
                 }
             }
         }
-        .onDisappear { if admin.enrollStage == .running { admin.cancelEnrollment() } }
     }
 }
 

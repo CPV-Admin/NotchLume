@@ -148,11 +148,19 @@ final class Verification {
         beganAt = Date()
         let ok = engine.begin { [weak self] pb, face, t in self?.frame(pb, face, t) }
         if !ok { completion(.failure("A câmara está ocupada.")) }
+        // Os outros limites contam frames; se a câmara não der nenhum, isto evita ficar à espera para sempre.
+        DispatchQueue.main.asyncAfter(deadline: .now() + config.livenessTimeout + 20) { [weak self] in
+            self?.expire()
+        }
         return ok
     }
 
     func cancel() {
         engine.camera.queue.async { [self] in finish(.cancelled) }
+    }
+
+    private func expire() {
+        engine.camera.queue.async { [self] in finish(.failure("A câmara não respondeu.")) }
     }
 
     private func flash(_ r: FlashRequest) {

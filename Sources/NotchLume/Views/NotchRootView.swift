@@ -69,7 +69,7 @@ struct NotchRootView: View {
             .contentShape(shape)
             .gesture(
                 TapGesture().onEnded {
-                    if !vm.isExpanded && settings.clickToOpen { vm.expand() }
+                    if !vm.isExpanded && settings.clickToOpen && vm.liveActivity != .face { vm.expand() }
                 },
                 including: vm.isExpanded ? .subviews : .all
             )

@@ -7,6 +7,7 @@ enum NotchPhase: Equatable {
     case idle
     case peek                                   // rato em cima: estado e atalhos
     case verifying(title: String, message: String, icon: NSImage?)
+    case enrolling(message: String)             // registo do rosto, com o anel de progresso
     case success(String)
     case failure(title: String, message: String, canRetry: Bool)
     case notice(String, symbol: String)
@@ -24,11 +25,14 @@ final class NotchModel: ObservableObject {
 
     private var collapseWork: DispatchWorkItem?
 
-    func show(_ p: NotchPhase, autoCollapse: TimeInterval? = nil) {
+    /// `onTimeout` corre em vez do simples fecho quando o tempo acaba (para libertar quem estava à espera).
+    func show(_ p: NotchPhase, autoCollapse: TimeInterval? = nil, onTimeout: (() -> Void)? = nil) {
         collapseWork?.cancel()
         withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) { phase = p }
         if let autoCollapse {
-            let work = DispatchWorkItem { [weak self] in self?.collapse() }
+            let work = DispatchWorkItem { [weak self] in
+                if let onTimeout { onTimeout() } else { self?.collapse() }
+            }
             collapseWork = work
             DispatchQueue.main.asyncAfter(deadline: .now() + autoCollapse, execute: work)
         }

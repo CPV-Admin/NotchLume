@@ -42,6 +42,7 @@ struct FaceLeftWing: View {
     private var title: String {
         switch face.phase {
         case .verifying(let t, _, _): return t
+        case .enrolling: return "Registar rosto"
         case .success(let s): return s
         case .failure(let t, _, _): return t
         case .notice(let t, _): return t
@@ -58,7 +59,7 @@ struct FaceRightWing: View {
     var body: some View {
         HStack(spacing: 6) {
             switch face.phase {
-            case .verifying:
+            case .verifying, .enrolling:
                 round("xmark") { face.cancel() }
             case .failure(_, _, let canRetry):
                 if canRetry { pill("Tentar de novo") { face.retry() } }
@@ -105,6 +106,7 @@ struct FaceDropdown: View {
     static func height(for phase: FaceModule.Phase) -> CGFloat {
         switch phase {
         case .verifying: return 96
+        case .enrolling: return 148
         case .failure: return 30
         default: return 0
         }
@@ -126,6 +128,20 @@ struct FaceDropdown: View {
                     .frame(maxWidth: 190, alignment: .leading)
             }
             .padding(.bottom, 6)
+            .transition(.opacity)
+        case .enrolling(let message):
+            HStack(spacing: 18) {
+                FaceEnrollRing(size: 132)
+                Text(message)
+                    .font(.system(size: 16, weight: .heavy, design: .rounded))
+                    .foregroundStyle(LinearGradient(colors: [.white, vm.glowColor], startPoint: .leading, endPoint: .trailing))
+                    .lineLimit(4)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .contentTransition(.opacity)
+                    .animation(.easeInOut(duration: 0.2), value: message)
+                    .frame(width: 230, alignment: .leading)
+            }
+            .padding(.bottom, 8)
             .transition(.opacity)
         case .failure(_, let message, _):
             Text(message)

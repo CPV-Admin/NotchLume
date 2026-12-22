@@ -87,7 +87,7 @@ public final class PresenceCheck {
         } else if liveness.state == .passed {
             status = .inProgress("Fica quieto a olhar para a câmara…")
         } else {
-            status = .inProgress(liveness.state.message)
+            status = .inProgress(liveness.prompt)
         }
         // Embeddings só com luz neutra (as cores alteram a aparência do rosto)
         return good && !(flash?.isShowingColor ?? false)

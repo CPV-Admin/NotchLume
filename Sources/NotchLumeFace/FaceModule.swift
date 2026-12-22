@@ -19,12 +19,21 @@ public final class FaceModule: ObservableObject {
     public enum Phase: Equatable {
         case idle
         case verifying(title: String, message: String, icon: NSImage?)
+        case enrolling(message: String)
         case success(String)
         case failure(title: String, message: String, canRetry: Bool)
         case notice(String, symbol: String)
     }
 
     @Published public private(set) var phase: Phase = .idle
+
+    /// Há uma cena do rosto a decorrer (ou o seu resultado) que tem de se ver no notch fechado.
+    public var sceneActive: Bool {
+        switch phase {
+        case .verifying, .enrolling, .success, .failure: return true
+        case .idle, .notice: return false
+        }
+    }
     @Published public private(set) var previewSession: AVCaptureSession?
     @Published public private(set) var isEnrolled = false
     public private(set) var isRunning = false
@@ -52,6 +61,7 @@ public final class FaceModule: ObservableObject {
         switch p {
         case .idle, .peek: return .idle
         case .verifying(let t, let m, let i): return .verifying(title: t, message: m, icon: i)
+        case .enrolling(let m): return .enrolling(message: m)
         case .success(let s): return .success(s)
         case .failure(let t, let m, let r): return .failure(title: t, message: m, canRetry: r)
         case .notice(let t, let s): return .notice(t, symbol: s)
@@ -78,6 +88,7 @@ public final class FaceModule: ObservableObject {
         guard isRunning else { return }
         isRunning = false
         Authenticator.shared.cancelCurrent()
+        FaceAdmin.shared.cancelEnrollment()
         AppLocker.shared.stop()
         AwayGuard.shared.stop()
         SudoBridge.shared.stop()

@@ -98,6 +98,75 @@ final class LivenessTests: XCTestCase {
     }
 }
 
+final class SmileTests: XCTestCase {
+    /// width: largura da boca (0,40 = séria); smiling: o que diz o detetor (nil = não correu).
+    private func face(width: Double = 0.40, smiling: Bool? = nil, yaw: Double = 0) -> FaceSummary {
+        var f = FaceSummary(faceCount: 1, boundingBox: CGRect(x: 0.4, y: 0.3, width: 0.3, height: 0.4), yaw: yaw, eyeOpenness: 0.3)
+        f.mouthWidth = width; f.mouthLift = 0; f.smiling = smiling
+        return f
+    }
+    private func feed(_ s: LivenessSession, _ f: FaceSummary, seconds: Double, from t: inout Double) {
+        let end = t + seconds
+        while t < end { s.process(f, time: t); t += 0.05 }
+    }
+    private func session() -> LivenessSession { LivenessSession(steps: [.smile], yawSignForUserLeft: 1) }
+
+    func testSmilingAndKeepingItPasses() {
+        let s = session(); var t = 0.0
+        feed(s, face(smiling: false), seconds: 1, from: &t)
+        feed(s, face(width: 0.44, smiling: true), seconds: 0.5, from: &t)      // continua a sorrir
+        XCTAssertEqual(s.state, .passed)
+    }
+
+    func testDetectorAloneIsEnoughAfterNeutralFace() {
+        let s = session(); var t = 0.0
+        feed(s, face(smiling: false), seconds: 1, from: &t)
+        feed(s, face(smiling: true), seconds: 0.5, from: &t)
+        XCTAssertEqual(s.state, .passed)
+    }
+
+    func testNeutralFaceFails() {
+        let s = session(); var t = 0.0
+        feed(s, face(smiling: false), seconds: 6, from: &t)
+        guard case .failed = s.state else { return XCTFail("deveria falhar") }
+    }
+
+    func testSmilingPhotoFails() {
+        let s = session(); var t = 0.0
+        feed(s, face(width: 0.44, smiling: true), seconds: 6, from: &t)
+        guard case .failed = s.state else { return XCTFail("uma foto sorridente não pode passar") }
+    }
+
+    func testSmilingPhotoWithDetectorNoiseFails() {
+        let s = session(); var t = 0.0
+        feed(s, face(width: 0.44, smiling: true), seconds: 1, from: &t)
+        for _ in 0..<4 {
+            feed(s, face(width: 0.44, smiling: false), seconds: 0.2, from: &t)
+            feed(s, face(width: 0.44, smiling: true), seconds: 0.5, from: &t)
+        }
+        feed(s, face(width: 0.44, smiling: true), seconds: 2, from: &t)
+        guard case .failed = s.state else { return XCTFail("o ruído do detetor não pode bastar") }
+    }
+
+    func testAlreadySmilingIsAskedToRelaxFirst() {
+        let s = session(); var t = 0.0
+        feed(s, face(width: 0.44, smiling: true), seconds: 1, from: &t)
+        XCTAssertTrue(s.prompt.contains("Fica sério"))
+        feed(s, face(width: 0.40, smiling: false), seconds: 0.4, from: &t)
+        XCTAssertFalse(s.prompt.contains("Fica sério"))
+        feed(s, face(width: 0.44, smiling: true), seconds: 0.5, from: &t)
+        XCTAssertEqual(s.state, .passed)
+    }
+
+    func testSingleNoisyFrameDoesNotPass() {
+        let s = session(); var t = 0.0
+        feed(s, face(smiling: false), seconds: 1, from: &t)
+        s.process(face(width: 0.46, smiling: false), time: t); t += 0.05
+        feed(s, face(smiling: false), seconds: 0.5, from: &t)
+        XCTAssertNotEqual(s.state, .passed)
+    }
+}
+
 final class DirectionCalibratorTests: XCTestCase {
     private func feed(_ c: DirectionCalibrator, yaw: Double, frames: Int, from t: inout Double) {
         for _ in 0..<frames { c.process(yaw: yaw, time: t); t += 0.1 }

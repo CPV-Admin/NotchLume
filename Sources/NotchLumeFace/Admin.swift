@@ -16,6 +16,52 @@ public final class FaceAdmin: ObservableObject {
         ProfileStore.shared.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
         FaceEngine.shared.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
         enroll.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
+        enroll.$phase.combineLatest(enroll.$instruction)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] phase, text in MainActor.assumeIsolated { self?.updateScene(phase, text) } }
+            .store(in: &bag)
+    }
+
+    // MARK: Cena do registo no notch
+
+    private var scenePhase: EnrollmentModel.Phase = .idle
+
+    /// Mostra o registo no notch fechado, como as verificações: instruções, ✓ ou o motivo da falha.
+    private func updateScene(_ phase: EnrollmentModel.Phase, _ text: String) {
+        let notch = NotchModel.shared
+        let changed = phase != scenePhase
+        scenePhase = phase
+        switch phase {
+        case .capturing, .calibrating, .liveness:
+            switch notch.phase {
+            case .enrolling(let shown):
+                if shown != text { notch.phase = .enrolling(message: text) }
+            case .verifying:
+                return                      // outro pedido (sudo, uma app): volta quando esse acabar
+            case .failure where !changed:
+                return
+            default:
+                notch.show(.enrolling(message: text))
+                notch.cancel = { [weak self] in self?.cancelEnrollment() }
+            }
+        case .done:
+            guard changed else { return }
+            notch.show(.success("Rosto guardado"), autoCollapse: 2, onTimeout: { [weak self] in
+                NotchModel.shared.collapse()
+                self?.dismissEnrollment()
+            })
+        case .failed(let why):
+            guard changed else { return }
+            let close = { [weak self] in
+                NotchModel.shared.collapse()
+                self?.dismissEnrollment()
+            }
+            notch.show(.failure(title: "Registar rosto", message: why, canRetry: true), autoCollapse: 10, onTimeout: close)
+            notch.retry = { [weak self] in self?.beginEnrollment() }
+            notch.cancel = close
+        case .idle:
+            if changed, case .enrolling = notch.phase { notch.collapse() }
+        }
     }
 
     /// Reavalia o que muda fora da app (sudo, Acessibilidade, palavra-passe guardada).
@@ -62,8 +108,8 @@ public final class FaceAdmin: ObservableObject {
     public var enrollName: String { get { enroll.name } set { enroll.name = newValue; objectWillChange.send() } }
     public var cameraSession: AVCaptureSession? { enroll.running ? FaceEngine.shared.session : nil }
     public func beginEnrollment() { enroll.begin() }
-    public func cancelEnrollment() { enroll.cancel() }
-    public func dismissEnrollment() { enroll.phase = .idle }
+    public func cancelEnrollment() { if enroll.running { enroll.cancel() } }
+    public func dismissEnrollment() { if !enroll.running { enroll.phase = .idle } }
 
     // MARK: Apps bloqueadas
 

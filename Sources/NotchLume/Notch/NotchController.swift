@@ -236,6 +236,14 @@ final class NotchController {
             return
         }
 
+        // Cena do rosto: o rato por cima não abre o notch (tapava-a); só deixa clicar nos botões.
+        if viewModel.state != .expanded, viewModel.liveActivity == .face, services.face.sceneActive {
+            cancelPending()
+            viewModel.unpeek()
+            updateMousePassthrough(inside: inside)
+            return
+        }
+
         switch viewModel.state {
         case .collapsed, .peeking:
             if inside {

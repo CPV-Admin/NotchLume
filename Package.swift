@@ -37,6 +37,7 @@ let package = Package(
         .target(name: "FaceLoginCore", path: "Sources/FaceLoginCore"),
         .testTarget(name: "FaceLoginCoreTests", dependencies: ["FaceLoginCore"], path: "Tests/FaceLoginCoreTests"),
         .target(name: "NotchLumeFace", dependencies: ["FaceLoginCore"], path: "Sources/NotchLumeFace"),
+        .testTarget(name: "NotchLumeFaceTests", dependencies: ["NotchLumeFace"], path: "Tests/NotchLumeFaceTests"),
         .executableTarget(
             name: "NotchLume",
             dependencies: ["NotchLumeBuds", "NotchLumeShare", "NotchLumeFace"],

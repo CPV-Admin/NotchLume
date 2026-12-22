@@ -7,7 +7,10 @@ final class Authenticator {
     static let shared = Authenticator()
     private let notch = NotchModel.shared
     private var current: Verification?
-    private var pending: (title: String, icon: NSImage?, completion: (VerifyResult) -> Void)?
+    typealias Job = (title: String, icon: NSImage?, completion: (VerifyResult) -> Void)
+    private(set) var pending: Job?
+    /// Tempo que uma falha fica à espera de «Tentar de novo» antes de se fechar sozinha.
+    var retryWindow: TimeInterval = 8
 
     var isRunning: Bool { current != nil }
 
@@ -78,14 +81,7 @@ final class Authenticator {
             job.completion(.cancelled)
         case .failure(let msg):
             if allowRetry {
-                // Fica à espera: "Tentar de novo" ou fechar
-                notch.show(.failure(title: job.title, message: msg, canRetry: true))
-                notch.retry = { [weak self] in self?.run(allowRetry: allowRetry) }
-                notch.cancel = { [weak self] in
-                    self?.pending = nil
-                    self?.notch.collapse()
-                    job.completion(.failure(msg))
-                }
+                waitForRetry(job, message: msg)
             } else {
                 pending = nil
                 notch.show(.failure(title: job.title, message: msg, canRetry: false), autoCollapse: 3)
@@ -93,6 +89,21 @@ final class Authenticator {
                 job.completion(.failure(msg))
             }
         }
+    }
+
+    /// Falhou: espera por «Tentar de novo» ou ✕. Sem resposta, fecha-se e conta como falha.
+    func waitForRetry(_ job: Job, message: String) {
+        pending = job
+        let giveUp = { [weak self] in
+            guard let self, self.pending != nil else { return }
+            self.pending = nil
+            self.notch.collapse()
+            job.completion(.failure(message))
+        }
+        notch.show(.failure(title: job.title, message: message, canRetry: true),
+                   autoCollapse: retryWindow, onTimeout: giveUp)
+        notch.retry = { [weak self] in self?.run(allowRetry: true) }
+        notch.cancel = giveUp
     }
 
     func cancelCurrent() {

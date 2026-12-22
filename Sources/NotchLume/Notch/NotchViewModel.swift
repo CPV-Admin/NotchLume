@@ -104,6 +104,7 @@ final class NotchViewModel: ObservableObject {
             .sink { [weak self] in self?.objectWillChange.send() }
             .store(in: &cancellables)
         services.canShowHUD = { [weak self] in self?.state != .expanded }
+        observeFaceScene()
     }
 
     var isExpanded: Bool { state == .expanded }
@@ -294,6 +295,25 @@ final class NotchViewModel: ObservableObject {
             showCaptureMenu = false
             showMirror = false
         }
+    }
+
+    /// Uma verificação ou um registo do rosto vê-se no notch fechado: sai do painel para a mostrar.
+    private func observeFaceScene() {
+        services.face.$phase
+            .map { phase -> Int in
+                switch phase {
+                case .verifying, .enrolling: return 1
+                case .failure: return 2
+                default: return 0
+                }
+            }
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] kind in
+                guard let self, kind != 0, self.settings.moduleFace, self.state == .expanded else { return }
+                self.forceCollapse()
+            }
+            .store(in: &cancellables)
     }
 
     func forceCollapse() {
