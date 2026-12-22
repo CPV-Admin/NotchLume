@@ -14,7 +14,6 @@ struct NotchRootView: View {
     @EnvironmentObject private var shelf: ShelfStore
     @EnvironmentObject private var recorder: ScreenRecorder
     @EnvironmentObject private var beats: BeatDetector
-    @State private var beatBoost: Double = 0
 
     var body: some View {
         let _ = FaceModule.accent = vm.glowColor
@@ -28,7 +27,14 @@ struct NotchRootView: View {
                 .frame(width: vm.isExpanded ? size.width - 20 : size.width + 8,
                        height: vm.isExpanded ? size.height : size.height + 2)
                 .blur(radius: vm.isExpanded ? 16 : 9)
-                .opacity(min(1, glowOpacity + beatBoost * settings.glowIntensity * (vm.isExpanded ? 0.35 : 0.6)))
+                .opacity(min(1, glowOpacity))
+                .offset(y: vm.isExpanded ? 4 : 0)
+                .allowsHitTesting(false)
+            // Brilho ao ritmo da música: um impulso a cada batida que se desvanece.
+            BeatHalo(beats: beats, shape: shape, color: vm.glowColor, blur: vm.isExpanded ? 16 : 9,
+                     strength: settings.glowIntensity * (vm.isExpanded ? 0.35 : 0.6))
+                .frame(width: vm.isExpanded ? size.width - 20 : size.width + 8,
+                       height: vm.isExpanded ? size.height : size.height + 2)
                 .offset(y: vm.isExpanded ? 4 : 0)
                 .allowsHitTesting(false)
 
@@ -85,11 +91,6 @@ struct NotchRootView: View {
         .padding(.top, vm.currentTopInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .dark)
-        // Brilho ao ritmo da música: um impulso a cada batida que se desvanece.
-        .onChange(of: beats.beat) { _, _ in
-            withAnimation(.easeOut(duration: 0.06)) { beatBoost = 0.5 + 0.5 * beats.strength() }
-            withAnimation(.easeOut(duration: 0.4).delay(0.07)) { beatBoost = 0 }
-        }
         .onChange(of: beatActive, initial: true) { _, on in beats.setActive(on) }
     }
 
@@ -273,7 +274,7 @@ struct CollapsedView: View {
         case .battery where vm.fullscreenControls:
             // Ecrã inteiro com controlos: relógio e bateria deste lado (é o lado que abre o notch).
             HStack(spacing: 6) {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
+                TimelineView(.everySecond) { context in
                     Text(context.date, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits)
                             .locale(Locale(identifier: "pt_PT")))
                         .font(.system(size: 12, weight: .bold, design: .rounded).monospacedDigit())
@@ -301,7 +302,7 @@ struct CollapsedView: View {
                         .id(track.id)
                         .transition(.scale.combined(with: .opacity))
                 }
-            TimelineView(.periodic(from: .now, by: 1)) { context in
+            TimelineView(.everySecond) { context in
                 Text(context.date, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits)
                         .locale(Locale(identifier: "pt_PT")))
                     .font(.system(size: 12, weight: .bold, design: .rounded).monospacedDigit())
@@ -611,6 +612,13 @@ private struct ChargingCount: View {
 }
 
 
+extension TimelineSchedule where Self == PeriodicTimelineSchedule {
+    /// Uma vez por segundo, no segundo certo: os relógios dos vários notches mudam ao mesmo tempo.
+    static var everySecond: PeriodicTimelineSchedule {
+        .periodic(from: Date(timeIntervalSinceReferenceDate: Date().timeIntervalSinceReferenceDate.rounded(.down)), by: 1)
+    }
+}
+
 /// Capa redonda com um anel à volta que mostra quanto falta para a música acabar.
 private struct TrackProgressArtwork: View {
     let image: NSImage?
@@ -619,7 +627,8 @@ private struct TrackProgressArtwork: View {
     let tint: Color
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        // Sem animar o anel: avança menos de meio ponto por segundo e obrigava a redesenhar o notch sem parar.
+        TimelineView(.everySecond) { context in
             let fraction = track.duration > 0 ? min(1, max(0, track.position(at: context.date) / track.duration)) : 0
             ZStack {
                 Circle().stroke(Color.white.opacity(0.15), lineWidth: 2)
@@ -627,7 +636,6 @@ private struct TrackProgressArtwork: View {
                     .trim(from: 0, to: fraction)
                     .stroke(tint, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .animation(.linear(duration: 1), value: fraction)
                 Group {
                     if let image {
                         Image(nsImage: image).resizable().scaledToFill()

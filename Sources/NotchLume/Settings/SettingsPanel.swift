@@ -197,6 +197,9 @@ private struct AppearancePane: View {
                                         ? "Aparecem quando levas o rato ao topo."
                                         : "Com um fundo de ecrã claro, as letras podem não se ler sobre o preto.",
                                     isOn: $settings.displayBarHidesItems)
+                            SToggle("Barra também em ecrã inteiro", symbol: "menubar.arrow.up.rectangle",
+                                    subtitle: "As apps ficam por baixo dela. Muda uma opção do macOS que vale para todos os monitores.",
+                                    isOn: Binding(get: { displays.menuBarStays }, set: { displays.setMenuBarStays($0) }))
                         }
                         SRow(title: displays.menuBarStays ? "Se a app esconder a barra de menus" : "Com uma app em ecrã inteiro",
                              symbol: "arrow.up.left.and.arrow.down.right") {
@@ -207,19 +210,6 @@ private struct AppearancePane: View {
                             .pickerStyle(.menu)
                             .controlSize(.small)
                             .fixedSize()
-                        }
-                        if settings.displayBar {
-                            if displays.menuBarStays {
-                                SNote("A barra fica também em ecrã inteiro, com as apps por baixo.")
-                            } else {
-                                SNote("Falta um passo para a barra ficar também em ecrã inteiro, com a app por baixo: nas definições da barra de menus do macOS, põe «Ocultar e mostrar automaticamente a barra de menus» em «Nunca».", warning: true)
-                                SButton(title: "Abrir definições da barra de menus", symbol: "gearshape") {
-                                    if let url = URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension") {
-                                        NSWorkspace.shared.open(url)
-                                    }
-                                }
-                                .padding(.top, 4)
-                            }
                         }
                     }
                 }

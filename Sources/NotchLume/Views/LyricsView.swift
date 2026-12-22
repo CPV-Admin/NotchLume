@@ -19,7 +19,9 @@ struct LyricsPanel: View {
         switch lyrics.state {
         case .synced(let lines):
             TimelineView(.periodic(from: .now, by: 0.1)) { context in
-                synced(lines, index: currentIndex(lines, at: snap.position(at: context.date) + 0.25))
+                SyncedLyrics(lines: lines, index: currentIndex(lines, at: snap.position(at: context.date) + 0.25),
+                             tint: vm.glowColor, lineHeight: lineHeight, visible: visible)
+                    .equatable()
             }
         case .plain(let lines):
             ScrollView(showsIndicators: false) {
@@ -59,30 +61,42 @@ struct LyricsPanel: View {
         return ans
     }
 
-    private func synced(_ lines: [LyricsService.Line], index: Int) -> some View {
-        let total = CGFloat(visible) * lineHeight
-        return ZStack(alignment: .top) {
-            VStack(spacing: 0) {
-                ForEach(Array(lines.enumerated()), id: \.offset) { i, line in
-                    let d = abs(i - index)
-                    let current = i == index
-                    Text(line.text.isEmpty ? "♪" : line.text)
-                        .font(.system(size: current ? 17 : 13.5, weight: current ? .black : .bold, design: .rounded))
-                        .foregroundStyle(current ? vm.glowColor : Color.white.opacity(d == 1 ? 0.55 : 0.2))
-                        .shadow(color: current ? vm.glowColor.opacity(0.55) : .clear, radius: 8)
-                        .blur(radius: current ? 0 : CGFloat(min(d, 3)) * 0.3)
-                        .scaleEffect(current ? 1 : 0.96)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: lineHeight)
-                }
-            }
-            // A linha atual fica ao meio (uma por cima, uma por baixo).
-            .offset(y: CGFloat(1 - index) * lineHeight)
-            .animation(.spring(response: 0.55, dampingFraction: 0.82), value: index)
+    private func message(_ text: String, symbol: String) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: symbol).font(.system(size: 16))
+            Text(text).font(.system(size: 10.5, weight: .medium, design: .rounded)).multilineTextAlignment(.center)
         }
-        .frame(height: total, alignment: .top)
+        .foregroundStyle(Color.white.opacity(0.45))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Linhas com tempos. Só volta a desenhar quando muda a linha, e só as que estão à volta da atual:
+/// a letra inteira (dezenas de linhas com desfoque) pesava ao abrir o notch.
+private struct SyncedLyrics: View, Equatable {
+    let lines: [LyricsService.Line]
+    let index: Int
+    let tint: Color
+    let lineHeight: CGFloat
+    let visible: Int
+
+    /// Folga de linhas escondidas para a mola ter o que mostrar a subir ou a descer.
+    private var rows: Range<Int> {
+        let first = max(0, index - 3)
+        return first..<max(first, min(lines.count, index + 5))
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            ForEach(rows, id: \.self) { i in
+                row(i)
+                    // A linha atual fica ao meio (uma por cima, uma por baixo).
+                    .offset(y: CGFloat(i - index + 1) * lineHeight)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.spring(response: 0.55, dampingFraction: 0.82), value: index)
+        .frame(height: CGFloat(visible) * lineHeight, alignment: .top)
         .frame(maxWidth: .infinity)
         .clipped()
         .mask(
@@ -92,12 +106,31 @@ struct LyricsPanel: View {
         )
     }
 
-    private func message(_ text: String, symbol: String) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: symbol).font(.system(size: 16))
-            Text(text).font(.system(size: 10.5, weight: .medium, design: .rounded)).multilineTextAlignment(.center)
+    /// As duas versões da linha (atual e as outras) ficam desenhadas: ao mudar só se mexe na opacidade e na escala.
+    /// Animar o tamanho da letra obrigava a redesenhar o texto em cada fotograma.
+    private func row(_ i: Int) -> some View {
+        let current = i == index
+        let text = lines[i].text.isEmpty ? "♪" : lines[i].text
+        return ZStack {
+            label(text, size: 13.5, weight: .bold)
+                .foregroundStyle(.white)
+                .blur(radius: 0.3)
+                .scaleEffect(current ? 1.2 : 0.96)
+                .opacity(current ? 0 : (abs(i - index) == 1 ? 0.55 : 0.2))
+            label(text, size: 17, weight: .black)
+                .foregroundStyle(tint)
+                .shadow(color: tint.opacity(0.55), radius: 8)
+                .scaleEffect(current ? 1 : 0.8)
+                .opacity(current ? 1 : 0)
         }
-        .foregroundStyle(Color.white.opacity(0.45))
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity)
+        .frame(height: lineHeight)
+    }
+
+    private func label(_ text: String, size: CGFloat, weight: Font.Weight) -> some View {
+        Text(text)
+            .font(.system(size: size, weight: weight, design: .rounded))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
     }
 }

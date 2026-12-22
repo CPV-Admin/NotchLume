@@ -8,11 +8,9 @@ import SwiftUI
 /// para o brilho do notch pulsar ao ritmo da música.
 @MainActor
 final class BeatDetector: ObservableObject {
-    /// Muda a cada batida; a vista anima o brilho quando isto muda.
-    @Published private(set) var beat = 0
-    /// Força da última batida (0…1).
-    private var lastStrength: Double = 0
-    func strength() -> Double { lastStrength }
+    /// Cada batida, com a sua força (0…1). Fora do `@Published` de propósito: quem ouve anima uma camada
+    /// (`BeatHalo`), sem o SwiftUI voltar a desenhar o notch a cada fotograma.
+    let hits = PassthroughSubject<Double, Never>()
 
     private var listener: UUID?
     private var average: Float = 0
@@ -38,8 +36,7 @@ final class BeatDetector: ObservableObject {
         let now = Date()
         guard bass > 0.35, bass > average * 1.3, now.timeIntervalSince(lastBeat) > 0.22 else { return }
         lastBeat = now
-        lastStrength = Double(min(1, (bass - average) / max(0.15, average) * 0.6 + 0.4))
-        beat &+= 1
+        hits.send(Double(min(1, (bass - average) / max(0.15, average) * 0.6 + 0.4)))
     }
 }
 

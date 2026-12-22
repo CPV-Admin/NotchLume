@@ -451,7 +451,8 @@ private struct MiniTimers: View {
 
     var body: some View {
         VStack(spacing: 5) {
-            TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+            // Parados não há nada para atualizar: carregar em «Começar» acerta o ritmo.
+            TimelineView(.periodic(from: .now, by: focus.isRunning ? 0.5 : 3600)) { _ in
                 row(icon: AnyView(
                         ZStack {
                             Circle().stroke(Color.white.opacity(0.15), lineWidth: 2)
@@ -464,7 +465,7 @@ private struct MiniTimers: View {
                     running: focus.isRunning,
                     toggle: { focus.toggle() }, reset: { focus.reset() })
             }
-            TimelineView(.periodic(from: .now, by: 0.1)) { ctx in
+            TimelineView(.periodic(from: .now, by: stopwatch.isRunning ? 0.2 : 3600)) { ctx in
                 row(icon: AnyView(Image(systemName: "stopwatch").font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(stopwatch.isRunning ? vm.glowColor : Color.white.opacity(0.6))),
                     label: "Cronómetro",

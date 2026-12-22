@@ -91,6 +91,31 @@ final class ExtraDisplays: ObservableObject {
         UserDefaults.standard.bool(forKey: "AppleMenuBarVisibleInFullscreen")
     }
 
+    /// Muda essa opção do macOS, tal como as Definições do Sistema: as apps já em ecrã inteiro ajustam-se logo.
+    func setMenuBarStays(_ on: Bool) {
+        CFPreferencesSetValue("AppleMenuBarVisibleInFullscreen" as CFString, on as CFBoolean,
+                              kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        CFPreferencesSynchronize(kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        // A escolha que as Definições do Sistema mostram.
+        let controlCenter = "com.apple.controlcenter" as CFString
+        let choice = Self.menuBarChoice(stays: on, hidesOnDesktop: UserDefaults.standard.bool(forKey: "_HIHideMenuBar"))
+        CFPreferencesSetAppValue("AutoHideMenuBarOption" as CFString, choice as CFNumber, controlCenter)
+        CFPreferencesAppSynchronize(controlCenter)
+        DistributedNotificationCenter.default().postNotificationName(
+            Notification.Name("AppleInterfaceFullScreenMenuBarVisibilityChangedNotification"),
+            object: nil, userInfo: nil, deliverImmediately: true)
+        notchLog("monitor: barra de menus \(on ? "fixa" : "escondida") em ecrã inteiro")
+        menuBarStays = on
+        for delay in [0.1, 0.5, 1] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.refresh() }
+        }
+    }
+
+    /// «Ocultar automaticamente a barra de menus»: 0 sempre, 1 só no ambiente de trabalho, 2 só em ecrã inteiro, 3 nunca.
+    static func menuBarChoice(stays: Bool, hidesOnDesktop: Bool) -> Int {
+        hidesOnDesktop ? (stays ? 1 : 0) : (stays ? 3 : 2)
+    }
+
     // MARK: Ciclo de vida
 
     func start(services: AppServices, primary: NotchController, onOpenSettings: (() -> Void)?, onQuit: (() -> Void)?) {
@@ -353,7 +378,8 @@ final class MenuBarStrip: NSWindow {
 
     init() {
         super.init(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
-        collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        // `transient`: sai da frente no Mission Control, que põe os nomes dos espaços no topo.
+        collectionBehavior = [.canJoinAllSpaces, .transient, .fullScreenAuxiliary, .ignoresCycle]
         backgroundColor = .black
         hasShadow = false
         ignoresMouseEvents = true
