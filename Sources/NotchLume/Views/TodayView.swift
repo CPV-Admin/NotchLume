@@ -1,5 +1,4 @@
 import AppKit
-import Charts
 import SwiftUI
 
 private let ptPT = Locale(identifier: "pt_PT")
@@ -13,7 +12,7 @@ struct TodayView: View {
         Group {
             if vm.showForecast {
                 ForecastView(accent: vm.glowColor, onBack: { withAnimation(NotchViewModel.panelSpring) { vm.showForecast = false } })
-                    .transition(.opacity.combined(with: .scale(scale: 0.98)))
+                    .transition(.opacity)
             } else {
                 todayBody.transition(.opacity)
             }
@@ -583,7 +582,7 @@ private struct ForecastView: View {
         if let day = weather.days.first(where: { $0.id == selected }) {
             HourlyView(day: day, place: weather.report?.place, accent: accent,
                        onBack: { withAnimation(NotchViewModel.panelSpring) { selected = nil } })
-                .transition(.opacity.combined(with: .scale(scale: 0.98)))
+                .transition(.opacity)
         } else {
             week
         }
@@ -667,25 +666,22 @@ private struct ForecastView: View {
 }
 
 
-/// Gráfico por horas de um dia: temperatura em cima; chuva (barras) e humidade (linha) em baixo.
+/// Por horas, como no Google: hora, estado do tempo, gráfico de pontos da temperatura, chuva e humidade.
 private struct HourlyView: View {
     let day: WeatherStore.Day
     let place: String?
     let accent: Color
     let onBack: () -> Void
-    @State private var hover: Int?
     private let rain = Color(red: 0.45, green: 0.75, blue: 1)
-    private let ticks = [0, 3, 6, 9, 12, 15, 18, 21]
+    private let colW: CGFloat = 46
+    private let chartH: CGFloat = 50
 
     private var title: String {
-        let d = day.date.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).locale(ptPT))
+        let d = day.date.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(ptPT))
         return d.prefix(1).uppercased() + d.dropFirst() + (place.map { " · \($0)" } ?? "")
     }
     private var nowHour: Int? {
         Calendar.current.isDateInToday(day.date) ? Calendar.current.component(.hour, from: Date()) : nil
-    }
-    private var shown: WeatherStore.Hour? {
-        day.hours.first { $0.hour == (hover ?? nowHour ?? 12) }
     }
 
     var body: some View {
@@ -703,86 +699,107 @@ private struct HourlyView: View {
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .foregroundStyle(Color.white.opacity(0.75)).lineLimit(1)
                 Spacer()
-                if let h = shown {
-                    HStack(spacing: 8) {
-                        Text(String(format: "%02dh", h.hour)).foregroundStyle(accent)
-                        Text("\(Int(h.temperature.rounded()))°").bold()
-                        Label("\(h.rainChance)%", systemImage: "umbrella.fill").foregroundStyle(rain)
-                        Label("\(h.humidity)%", systemImage: "humidity.fill").foregroundStyle(Color.white.opacity(0.6))
-                    }
-                    .labelStyle(TightLabelStyle())
-                    .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
-                }
+                Text("↔ desliza para ver as 24 h")
+                    .font(.system(size: 9, weight: .medium)).foregroundStyle(Color.white.opacity(0.35))
             }
             if day.hours.isEmpty {
                 Text("Sem dados por hora para este dia.")
                     .font(.system(size: 11)).foregroundStyle(Color.white.opacity(0.5))
                     .frame(maxWidth: .infinity, minHeight: 90)
             } else {
-                temperatureChart.frame(height: 64)
-                rainChart.frame(height: 52)
+                HStack(alignment: .top, spacing: 0) {
+                    legend
+                    ScrollViewReader { proxy in
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            VStack(spacing: 2) {
+                                HStack(spacing: 0) { ForEach(day.hours) { hourHeader($0) } }
+                                HStack(spacing: 0) { ForEach(day.hours) { icon($0) } }
+                                TemperatureDots(hours: day.hours, colW: colW, accent: accent, nowHour: nowHour)
+                                    .frame(width: colW * CGFloat(day.hours.count), height: chartH)
+                                HStack(spacing: 0) { ForEach(day.hours) { value("\($0.rainChance)%", rain, $0.rainChance >= 20, $0.id) } }
+                                HStack(spacing: 0) { ForEach(day.hours) { value("\($0.humidity)%", Color.white.opacity(0.6), false, $0.id) } }
+                            }
+                        }
+                        .onAppear {
+                            if let n = nowHour, n > 1 { proxy.scrollTo(n - 1, anchor: .leading) }
+                        }
+                    }
+                }
             }
         }
     }
 
-    private func axisLabel(_ t: String) -> some View {
-        Text(t).font(.system(size: 9, weight: .medium).monospacedDigit()).foregroundStyle(Color.white.opacity(0.4))
-            .padding(.leading, 2)
+    /// Coluna fixa à esquerda: o que cada linha significa.
+    private var legend: some View {
+        VStack(spacing: 2) {
+            Color.clear.frame(height: 16)
+            Color.clear.frame(height: 22)
+            VStack { Image(systemName: "thermometer.medium") }
+                .frame(height: chartH)
+            Image(systemName: "umbrella.fill").foregroundStyle(rain).frame(height: 14)
+            Image(systemName: "humidity.fill").foregroundStyle(Color.white.opacity(0.6)).frame(height: 14)
+        }
+        .font(.system(size: 10))
+        .foregroundStyle(Color.white.opacity(0.5))
+        .frame(width: 22)
     }
 
-    private func xAxis(labels: Bool) -> some AxisContent {
-        AxisMarks(values: ticks) { v in
-            AxisGridLine().foregroundStyle(Color.white.opacity(0.06))
-            if labels, let h = v.as(Int.self) {
-                AxisValueLabel { Text("\(h)h").font(.system(size: 9)).foregroundStyle(Color.white.opacity(0.4)) }
-            }
-        }
+    private func hourHeader(_ h: WeatherStore.Hour) -> some View {
+        let now = h.hour == nowHour
+        return Text(now ? "Agora" : String(format: "%02dh", h.hour))
+            .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
+            .foregroundStyle(now ? accent : Color.white.opacity(0.85))
+            .frame(width: colW, height: 16)
+            .id(h.hour)
     }
 
-    private var temperatureChart: some View {
-        let lo = (day.hours.map(\.temperature).min() ?? 0).rounded(.down) - 1
-        let hi = (day.hours.map(\.temperature).max() ?? 0).rounded(.up) + 1
-        return Chart {
-            ForEach(day.hours) { h in
-                AreaMark(x: .value("Hora", h.hour), yStart: .value("Base", lo), yEnd: .value("°C", h.temperature))
-                    .foregroundStyle(LinearGradient(colors: [accent.opacity(0.35), accent.opacity(0.02)], startPoint: .top, endPoint: .bottom))
-                    .interpolationMethod(.catmullRom)
-                LineMark(x: .value("Hora", h.hour), y: .value("°C", h.temperature))
-                    .foregroundStyle(accent).lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
-                    .interpolationMethod(.catmullRom)
-            }
-            if let n = hover ?? nowHour {
-                RuleMark(x: .value("Hora", n)).foregroundStyle(Color.white.opacity(0.35))
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-            }
-        }
-        .chartXScale(domain: 0...23)
-        .chartYScale(domain: lo...hi)
-        .chartXAxis { xAxis(labels: false) }
-        .chartYAxis(.hidden)
-        .overlay(alignment: .topLeading) { axisLabel("\(Int(hi))°") }
-        .overlay(alignment: .bottomLeading) { axisLabel("\(Int(lo))°") }
-        .chartXSelection(value: $hover)
+    private func icon(_ h: WeatherStore.Hour) -> some View {
+        let c = WeatherStore.paletteColors(code: h.code, isDay: h.isDay)
+        return Image(systemName: WeatherStore.symbol(code: h.code, isDay: h.isDay))
+            .symbolRenderingMode(.palette).foregroundStyle(c.0, c.1)
+            .font(.system(size: 16))
+            .frame(width: colW, height: 22)
+            .help(WeatherStore.summary(code: h.code))
     }
 
-    private var rainChart: some View {
-        Chart {
-            ForEach(day.hours) { h in
-                BarMark(x: .value("Hora", h.hour), y: .value("Chuva", h.rainChance), width: .fixed(7))
-                    .foregroundStyle(rain.opacity(0.75)).cornerRadius(2)
-                LineMark(x: .value("Hora", h.hour), y: .value("Humidade", h.humidity), series: .value("Série", "Humidade"))
-                    .foregroundStyle(Color.white.opacity(0.55)).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                    .interpolationMethod(.catmullRom)
+    private func value(_ t: String, _ color: Color, _ strong: Bool, _ id: Int) -> some View {
+        Text(t).font(.system(size: 10, weight: strong ? .bold : .medium).monospacedDigit())
+            .foregroundStyle(strong ? color : color.opacity(color == rain ? 0.45 : 1))
+            .frame(width: colW, height: 14)
+    }
+}
+
+/// Linha com um ponto por hora e a temperatura escrita por cima de cada ponto.
+private struct TemperatureDots: View {
+    let hours: [WeatherStore.Hour]
+    let colW: CGFloat
+    let accent: Color
+    let nowHour: Int?
+
+    var body: some View {
+        Canvas { ctx, size in
+            let temps = hours.map(\.temperature)
+            guard let lo = temps.min(), let hi = temps.max() else { return }
+            let span = max(hi - lo, 1)
+            let top: CGFloat = 16, bottom: CGFloat = 6
+            func point(_ i: Int) -> CGPoint {
+                CGPoint(x: (CGFloat(i) + 0.5) * colW,
+                        y: top + (size.height - top - bottom) * CGFloat(1 - (temps[i] - lo) / span))
             }
-            if let n = hover ?? nowHour {
-                RuleMark(x: .value("Hora", n)).foregroundStyle(Color.white.opacity(0.35))
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            var line = Path()
+            for i in hours.indices { i == 0 ? line.move(to: point(i)) : line.addLine(to: point(i)) }
+            ctx.stroke(line, with: .color(accent.opacity(0.7)), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+            for i in hours.indices {
+                let p = point(i)
+                let now = hours[i].hour == nowHour
+                let r: CGFloat = now ? 4 : 2.8
+                ctx.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)),
+                         with: .color(now ? .white : accent))
+                ctx.draw(Text("\(Int(temps[i].rounded()))°")
+                            .font(.system(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(Color.white.opacity(now ? 1 : 0.85)),
+                         at: CGPoint(x: p.x, y: p.y - 9))
             }
         }
-        .chartXScale(domain: 0...23)
-        .chartYScale(domain: 0...100)
-        .chartXAxis { xAxis(labels: true) }
-        .chartYAxis(.hidden)
-        .chartXSelection(value: $hover)
     }
 }

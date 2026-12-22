@@ -57,6 +57,8 @@ final class WeatherStore: NSObject, ObservableObject {
         var temperature: Double
         var rainChance: Int
         var humidity: Int
+        var code: Int
+        var isDay: Bool
         var id: Int { hour }
     }
     @Published private(set) var failed = false
@@ -171,7 +173,7 @@ final class WeatherStore: NSObject, ObservableObject {
             .init(name: "current", value: "temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m"),
             .init(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,relative_humidity_2m_mean"),
             .init(name: "timezone", value: "auto"),
-            .init(name: "hourly", value: "temperature_2m,precipitation_probability,relative_humidity_2m"),
+            .init(name: "hourly", value: "temperature_2m,precipitation_probability,relative_humidity_2m,weather_code,is_day"),
             .init(name: "models", value: "ecmwf_ifs025,icon_seamless,gfs_seamless"),
             .init(name: "forecast_days", value: "7"),
         ]
@@ -207,7 +209,9 @@ final class WeatherStore: NSObject, ObservableObject {
                         byDay[String(t.prefix(10)), default: []].append(Hour(
                             hour: h, temperature: temps.reduce(0, +) / Double(temps.count),
                             rainChance: Int(avg("precipitation_probability").rounded()),
-                            humidity: Int(avg("relative_humidity_2m").rounded())))
+                            humidity: Int(avg("relative_humidity_2m").rounded()),
+                            code: Self.consensus(hr.values("weather_code", i).map { Int($0.rounded()) }) ?? 3,
+                            isDay: avg("is_day") >= 0.5))
                     }
                 }
                 self.days = d.time.enumerated().compactMap { i, t in
