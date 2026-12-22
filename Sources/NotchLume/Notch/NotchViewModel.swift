@@ -3,6 +3,8 @@ import AppKit
 import Combine
 import SwiftUI
 
+enum SettingsPage { case app, face }
+
 enum NotchTab: String, CaseIterable, Identifiable {
     case nowPlaying, today, mixer, system, shelf, focus, notes, parcels
     var id: String { rawValue }
@@ -53,6 +55,9 @@ final class NotchViewModel: ObservableObject {
     /// Previsão de 7 dias aberta no separador Hoje.
     @Published var showForecast = false
     @Published var showSettings = false
+    /// Que página ocupa o painel grande: as Definições da app ou o FaceNotch.
+    @Published var settingsPage: SettingsPage = .app
+    @Published var faceTab: FaceTab = .face
     @Published var settingsTab: SettingsTab = .general
     @Published var showCaptureMenu = false
     @Published var showMirror = false
@@ -319,6 +324,18 @@ final class NotchViewModel: ObservableObject {
     /// Abre as Definições dentro do notch (abre o notch primeiro, se for preciso).
     func showSettingsPanel(tab newTab: SettingsTab? = nil) {
         if let newTab { settingsTab = newTab }
+        settingsPage = .app
+        presentSettingsPage()
+    }
+
+    /// Abre o FaceNotch dentro do notch (as mesmas abas da janela grande).
+    func showFacePanel(tab newTab: FaceTab? = nil) {
+        if let newTab { faceTab = newTab }
+        settingsPage = .face
+        presentSettingsPage()
+    }
+
+    private func presentSettingsPage() {
         stickyUntilHover = true
         if state != .expanded { expand() }
         withAnimation(Self.panelSpring) {

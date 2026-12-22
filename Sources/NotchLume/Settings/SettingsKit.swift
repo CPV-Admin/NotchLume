@@ -8,7 +8,17 @@ private struct SettingsAccentKey: EnvironmentKey {
     static let defaultValue = Color(red: 0.55, green: 0.48, blue: 1)
 }
 
+private struct OpenFacePanelKey: EnvironmentKey {
+    static let defaultValue: (() -> Void)? = nil
+}
+
 extension EnvironmentValues {
+    /// Abre o painel do FaceNotch no notch (vazio na janela de reserva).
+    var openFacePanel: (() -> Void)? {
+        get { self[OpenFacePanelKey.self] }
+        set { self[OpenFacePanelKey.self] = newValue }
+    }
+
     /// Cor de destaque das Definições (a do notch, que acompanha a capa da música).
     var settingsAccent: Color {
         get { self[SettingsAccentKey.self] }
@@ -17,14 +27,13 @@ extension EnvironmentValues {
 }
 
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case general, appearance, modules, face, about
+    case general, appearance, modules, about
     var id: String { rawValue }
     var title: String {
         switch self {
         case .general: return "Geral"
         case .appearance: return "Aparência"
         case .modules: return "Módulos"
-        case .face: return "Rosto"
         case .about: return "Sobre"
         }
     }
@@ -33,7 +42,6 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .general: return "gearshape"
         case .appearance: return "paintpalette"
         case .modules: return "square.grid.2x2"
-        case .face: return "faceid"
         case .about: return "info.circle"
         }
     }
@@ -255,6 +263,7 @@ struct SButton: View {
     let title: String
     var symbol: String? = nil
     var prominent = false
+    var destructive = false
     let action: () -> Void
     @Environment(\.settingsAccent) private var accent
 
@@ -264,10 +273,10 @@ struct SButton: View {
                 if let symbol { Image(systemName: symbol).font(.system(size: 10.5, weight: .bold)) }
                 Text(title).font(.system(size: 11.5, weight: .semibold, design: .rounded))
             }
-            .foregroundStyle(prominent ? Color.black : Color.white.opacity(0.9))
+            .foregroundStyle(destructive ? Color(red: 1, green: 0.45, blue: 0.45) : (prominent ? Color.black : Color.white.opacity(0.9)))
             .padding(.horizontal, 11)
             .frame(height: 26)
-            .background(Capsule().fill(prominent ? AnyShapeStyle(accent) : AnyShapeStyle(Color.white.opacity(0.1))))
+            .background(Capsule().fill(prominent && !destructive ? AnyShapeStyle(accent) : AnyShapeStyle(Color.white.opacity(0.1))))
             .contentShape(Capsule())
         }
         .buttonStyle(PressableStyle())
@@ -295,14 +304,20 @@ struct SNote: View {
 }
 
 /// Seletor de separadores em cápsula, com o destaque a deslizar entre eles.
-struct SettingsTabBar: View {
-    @Binding var selection: SettingsTab
+protocol SettingsTabItem: CaseIterable, Hashable, Identifiable where AllCases: RandomAccessCollection {
+    var title: String { get }
+    var symbol: String { get }
+}
+extension SettingsTab: SettingsTabItem {}
+
+struct SettingsTabBar<Tab: SettingsTabItem>: View {
+    @Binding var selection: Tab
     @Environment(\.settingsAccent) private var accent
     @Namespace private var pill
 
     var body: some View {
         HStack(spacing: 2) {
-            ForEach(Array(SettingsTab.allCases.enumerated()), id: \.element) { index, tab in
+            ForEach(Array(Tab.allCases.enumerated()), id: \.element) { index, tab in
                 let on = selection == tab
                 Button {
                     withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) { selection = tab }

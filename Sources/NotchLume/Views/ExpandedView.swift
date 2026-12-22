@@ -19,7 +19,14 @@ struct ExpandedView: View {
                 .frame(height: vm.headerHeight)
             ZStack {
                 if vm.showSettings {
-                    SettingsPanel(tab: $vm.settingsTab, accent: vm.glowColor, onBack: { vm.hideSettingsPanel() })
+                    Group {
+                        if vm.settingsPage == .face {
+                            FaceNotchPanel(tab: $vm.faceTab, accent: vm.glowColor, onBack: { vm.hideSettingsPanel() })
+                        } else {
+                            SettingsPanel(tab: $vm.settingsTab, accent: vm.glowColor, onBack: { vm.hideSettingsPanel() })
+                                .environment(\.openFacePanel, { vm.showFacePanel() })
+                        }
+                    }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .transition(.asymmetric(
                             insertion: .opacity.combined(with: .scale(scale: 0.96, anchor: .top)),
@@ -320,7 +327,7 @@ private struct PowerMenuView: View {
                 PowerOption(title: "Definições", symbol: "gearshape.fill", tint: Color(red: 0.75, green: 0.78, blue: 0.86)) {
                     vm.showSettingsPanel()
                 }
-                option("FaceNotch", symbol: "faceid", tint: Color(red: 0.45, green: 0.85, blue: 1)) { vm.showSettingsPanel(tab: .face) }
+                option("FaceNotch", symbol: "faceid", tint: Color(red: 0.45, green: 0.85, blue: 1)) { vm.showFacePanel() }
                 option("Suspender", symbol: "moon.zzz.fill", tint: Color(red: 0.55, green: 0.65, blue: 1)) { PowerActions.sleep() }
                 option("Bloquear", symbol: "lock.fill", tint: Color(red: 0.6, green: 0.9, blue: 0.75)) { ScreenLock.lockNow() }
                 option("Reiniciar", symbol: "arrow.clockwise", tint: Color(red: 1, green: 0.8, blue: 0.3)) { PowerActions.restart() }

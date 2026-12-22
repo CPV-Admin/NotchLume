@@ -28,7 +28,7 @@ export COPYFILE_DISABLE=1
 pkgbuild --analyze --root "$ROOT" "$OUT/components.plist" >/dev/null
 plutil -replace 0.BundleIsRelocatable -bool NO "$OUT/components.plist"
 pkgbuild --root "$ROOT" --component-plist "$OUT/components.plist" --scripts pkg/scripts \
-         --identifier app.notchlume.pkg --version 1.0.6 --install-location / "$OUT/NotchLume-component.pkg"
+         --identifier app.notchlume.pkg --version 1.0.7 --install-location / "$OUT/NotchLume-component.pkg"
 productbuild --distribution pkg/Distribution.xml --resources pkg/resources \
              --package-path "$OUT" "$OUT/NotchLume.pkg"
 rm -rf "$ROOT" "$OUT/NotchLume-component.pkg" "$OUT/components.plist"
