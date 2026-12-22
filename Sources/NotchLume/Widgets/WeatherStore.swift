@@ -13,6 +13,7 @@ final class WeatherStore: NSObject, ObservableObject {
         var high: Double
         var low: Double
         var rainChance: Int?
+        var humidity: Int?
         var code: Int
         var isDay: Bool
         var place: String?
@@ -36,6 +37,18 @@ final class WeatherStore: NSObject, ObservableObject {
     /// Pode mostrar o tempo (cidade escrita ou localização autorizada).
     var isReady: Bool { usesManualCity || access == .granted }
     @Published private(set) var report: Report?
+    /// Previsão dos próximos 7 dias (o primeiro é hoje).
+    @Published private(set) var days: [Day] = []
+
+    struct Day: Equatable, Identifiable {
+        var date: Date
+        var code: Int
+        var high: Double
+        var low: Double
+        var rainChance: Int?
+        var humidity: Int?
+        var id: Date { date }
+    }
     @Published private(set) var failed = false
 
     private let manager = CLLocationManager()
@@ -145,10 +158,11 @@ final class WeatherStore: NSObject, ObservableObject {
         components.queryItems = [
             .init(name: "latitude", value: String(lat)),
             .init(name: "longitude", value: String(lon)),
-            .init(name: "current", value: "temperature_2m,weather_code,is_day,apparent_temperature"),
-            .init(name: "daily", value: "temperature_2m_max,temperature_2m_min,precipitation_probability_max"),
+            .init(name: "current", value: "temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m"),
+            .init(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,relative_humidity_2m_mean"),
             .init(name: "timezone", value: "auto"),
-            .init(name: "forecast_days", value: "1"),
+            .init(name: "models", value: "ecmwf_ifs025,icon_seamless,gfs_seamless"),
+            .init(name: "forecast_days", value: "7"),
         ]
         let url = components.url!
         Task {
@@ -159,13 +173,35 @@ final class WeatherStore: NSObject, ObservableObject {
                 self.report = Report(
                     temperature: decoded.current.temperature_2m,
                     feelsLike: decoded.current.apparent_temperature,
-                    high: decoded.daily.temperature_2m_max.first ?? decoded.current.temperature_2m,
-                    low: decoded.daily.temperature_2m_min.first ?? decoded.current.temperature_2m,
-                    rainChance: decoded.daily.precipitation_probability_max.first ?? nil,
+                    high: decoded.current.temperature_2m,
+                    low: decoded.current.temperature_2m,
+                    rainChance: nil,
+                    humidity: decoded.current.relative_humidity_2m,
                     code: decoded.current.weather_code,
                     isDay: decoded.current.is_day == 1,
                     place: self.place,
                     updated: Date())
+                let f = DateFormatter()
+                f.locale = Locale(identifier: "en_US_POSIX")
+                f.dateFormat = "yyyy-MM-dd"
+                // Média de vários modelos (ECMWF, ICON, GFS): suaviza o erro de um só.
+                let d = decoded.daily
+                self.days = d.time.enumerated().compactMap { i, t in
+                    guard let date = f.date(from: t) else { return nil }
+                    let codes = d.values("weather_code", i).map { Int($0.rounded()) }
+                    guard let code = Self.consensus(codes) else { return nil }
+                    func avg(_ k: String) -> Double? {
+                        let v = d.values(k, i); return v.isEmpty ? nil : v.reduce(0, +) / Double(v.count)
+                    }
+                    return Day(date: date, code: code,
+                               high: avg("temperature_2m_max") ?? 0, low: avg("temperature_2m_min") ?? 0,
+                               rainChance: avg("precipitation_probability_max").map { Int($0.rounded()) },
+                               humidity: avg("relative_humidity_2m_mean").map { Int($0.rounded()) })
+                }
+                if let today = self.days.first, var r = self.report {
+                    r.high = today.high; r.low = today.low; r.rainChance = today.rainChance
+                    self.report = r
+                }
                 self.failed = false
             } catch {
                 self.failed = self.report == nil
@@ -184,6 +220,13 @@ final class WeatherStore: NSObject, ObservableObject {
                 self.report?.place = name
             }
         }
+    }
+
+    /// Código mais comum entre os modelos; em empate, o mais severo.
+    static func consensus(_ codes: [Int]) -> Int? {
+        guard !codes.isEmpty else { return nil }
+        let counts = Dictionary(codes.map { ($0, 1) }, uniquingKeysWith: +)
+        return counts.max { ($0.value, $0.key) < ($1.value, $1.key) }?.key
     }
 
     // MARK: Códigos WMO
@@ -280,11 +323,31 @@ private struct OpenMeteo: Decodable {
         let apparent_temperature: Double
         let weather_code: Int
         let is_day: Int
+        let relative_humidity_2m: Int?
     }
+    /// Com vários modelos, cada variável vem com o nome do modelo no fim (temperature_2m_max_icon_seamless…).
     struct Daily: Decodable {
-        let temperature_2m_max: [Double]
-        let temperature_2m_min: [Double]
-        let precipitation_probability_max: [Int?]
+        let time: [String]
+        private let series: [String: [Double?]]
+        private struct Key: CodingKey {
+            var stringValue: String; var intValue: Int? { nil }
+            init?(stringValue: String) { self.stringValue = stringValue }
+            init?(intValue: Int) { nil }
+        }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: Key.self)
+            time = try c.decode([String].self, forKey: Key(stringValue: "time")!)
+            var all: [String: [Double?]] = [:]
+            for k in c.allKeys where k.stringValue != "time" {
+                all[k.stringValue] = try? c.decode([Double?].self, forKey: k)
+            }
+            series = all
+        }
+        /// Valores do dia i de todos os modelos para a variável (ou sem sufixo, num só modelo).
+        func values(_ name: String, _ i: Int) -> [Double] {
+            series.filter { $0.key == name || $0.key.hasPrefix(name + "_") }
+                .compactMap { $0.value.indices.contains(i) ? $0.value[i] : nil }
+        }
     }
     let current: Current
     let daily: Daily

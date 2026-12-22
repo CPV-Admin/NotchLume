@@ -50,6 +50,8 @@ final class NotchViewModel: ObservableObject {
     @Published var showOutputPicker = false
     @Published var showPowerMenu = false
     /// Definições dentro do notch aberto (como na demonstração do site).
+    /// Previsão de 7 dias aberta no separador Hoje.
+    @Published var showForecast = false
     @Published var showSettings = false
     @Published var settingsTab: SettingsTab = .general
     @Published var showCaptureMenu = false
@@ -282,6 +284,7 @@ final class NotchViewModel: ObservableObject {
             showOutputPicker = false
             showPowerMenu = false
             showSettings = false
+            showForecast = false
             showSourcePicker = false
             showCaptureMenu = false
             showMirror = false
@@ -299,6 +302,7 @@ final class NotchViewModel: ObservableObject {
             services.calendar.reload()
             services.weather.refresh()
         }
+        showForecast = false
         withAnimation(Self.panelSpring) {
             tab = newTab
             showOutputPicker = false

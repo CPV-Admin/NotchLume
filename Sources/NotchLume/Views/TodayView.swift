@@ -6,8 +6,22 @@ private let ptPT = Locale(identifier: "pt_PT")
 /// Separador "Hoje": relógio, próximos eventos, bateria (Mac e Bluetooth), volume e brilho.
 struct TodayView: View {
     @EnvironmentObject private var vm: NotchViewModel
+    @EnvironmentObject private var weather: WeatherStore
 
     var body: some View {
+        Group {
+            if vm.showForecast {
+                ForecastView(accent: vm.glowColor, onBack: { withAnimation(NotchViewModel.panelSpring) { vm.showForecast = false } })
+                    .transition(.opacity.combined(with: .scale(scale: 0.98)))
+            } else {
+                todayBody.transition(.opacity)
+            }
+        }
+        .foregroundStyle(.white)
+        .onChange(of: weather.isReady) { _, ready in if !ready { vm.showForecast = false } }
+    }
+
+    private var todayBody: some View {
         HStack(alignment: .top, spacing: 16) {
             ClockColumn()
                 .frame(width: 118, alignment: .leading)
@@ -116,8 +130,14 @@ private struct WeatherBlock: View {
                     .font(.system(size: 9, weight: .medium))
                     .foregroundStyle(Color.white.opacity(0.45))
                 }
-                .help("Sensação de \(Int(r.feelsLike.rounded()))° · dados Open-Meteo")
-                .onTapGesture { weather.refresh(force: true) }
+                .help("Sensação de \(Int(r.feelsLike.rounded()))°\(r.humidity.map { " · humidade \($0)%" } ?? "") · clica para ver 7 dias")
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    weather.refresh()
+                    withAnimation(NotchViewModel.panelSpring) { vm.showForecast = true }
+                }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("Mostra a previsão dos próximos 7 dias")
             } else if weather.failed {
                 Label("Sem dados do tempo", systemImage: "wifi.exclamationmark")
                     .font(.system(size: 10, weight: .medium))
@@ -546,5 +566,85 @@ private struct BatteryRing: View {
         var icons = (try? JSONDecoder().decode([String: String].self, from: iconsData)) ?? [:]
         icons[name] = s
         iconsData = (try? JSONEncoder().encode(icons)) ?? Data()
+    }
+}
+
+
+/// Previsão de 7 dias: ícone, máx./mín., probabilidade de chuva e humidade.
+private struct ForecastView: View {
+    @EnvironmentObject private var weather: WeatherStore
+    let accent: Color
+    let onBack: () -> Void
+    private let rain = Color(red: 0.45, green: 0.75, blue: 1)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Button(action: onBack) {
+                    Label("Voltar", systemImage: "chevron.left")
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .padding(.horizontal, 9).padding(.vertical, 4)
+                        .background(Capsule().fill(Color.white.opacity(0.1)))
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
+                Text("Próximos 7 dias" + (weather.report?.place.map { " · \($0)" } ?? ""))
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Color.white.opacity(0.75))
+                    .lineLimit(1)
+                Spacer()
+                if let h = weather.report?.humidity {
+                    Label("Agora \(h)%", systemImage: "humidity.fill")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.5))
+                }
+            }
+            if weather.days.isEmpty {
+                Text("A carregar a previsão…")
+                    .font(.system(size: 11)).foregroundStyle(Color.white.opacity(0.5))
+                    .frame(maxWidth: .infinity, minHeight: 90)
+            } else {
+                HStack(spacing: 6) {
+                    ForEach(Array(weather.days.prefix(7).enumerated()), id: \.element.id) { i, d in column(d, today: i == 0) }
+                }
+            }
+        }
+    }
+
+    private func column(_ d: WeatherStore.Day, today: Bool) -> some View {
+        let colors = WeatherStore.paletteColors(code: d.code, isDay: true)
+        return VStack(spacing: 4) {
+            Text(today ? "Hoje" : Self.weekday(d.date))
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundStyle(today ? accent : Color.white.opacity(0.7))
+            Image(systemName: WeatherStore.symbol(code: d.code, isDay: true))
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(colors.0, colors.1)
+                .font(.system(size: 20))
+                .frame(height: 24)
+            Text("\(Int(d.high.rounded()))°")
+                .font(.system(size: 14, weight: .bold, design: .rounded).monospacedDigit())
+            Text("\(Int(d.low.rounded()))°")
+                .font(.system(size: 11, weight: .medium, design: .rounded).monospacedDigit())
+                .foregroundStyle(Color.white.opacity(0.5))
+            Label("\(d.rainChance ?? 0)%", systemImage: "umbrella.fill")
+                .labelStyle(TightLabelStyle())
+                .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                .foregroundStyle((d.rainChance ?? 0) >= 20 ? rain : Color.white.opacity(0.4))
+            Label("\(d.humidity ?? 0)%", systemImage: "humidity.fill")
+                .labelStyle(TightLabelStyle())
+                .font(.system(size: 10, weight: .medium).monospacedDigit())
+                .foregroundStyle(Color.white.opacity(0.5))
+        }
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(today ? 0.1 : 0.05)))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(today ? "Hoje" : Self.weekday(d.date)), \(WeatherStore.summary(code: d.code)), máxima \(Int(d.high.rounded())) graus, mínima \(Int(d.low.rounded())), chuva \(d.rainChance ?? 0) por cento, humidade \(d.humidity ?? 0) por cento")
+    }
+
+    private static func weekday(_ date: Date) -> String {
+        let s = date.formatted(.dateTime.weekday(.abbreviated).locale(ptPT))
+        return s.prefix(1).uppercased() + s.dropFirst().replacingOccurrences(of: ".", with: "")
     }
 }
