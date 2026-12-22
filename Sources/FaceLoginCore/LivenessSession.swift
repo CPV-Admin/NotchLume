@@ -53,9 +53,7 @@ public struct LivenessParameters {
     public var timeout = 25.0
     public var wrongSideFrames = 5
     /// Tempo máximo para cumprir cada desafio, a contar de quando aparece.
-    public var stepTimeout = 2.5
-    /// O sorriso tem mais tempo: pode ser preciso ficar sério primeiro.
-    public var smileTimeout = 4.0
+    public var stepTimeout = 4.0
     /// Quanto tempo o sorriso tem de se manter para contar.
     public var smileHold = 0.25
     /// Variação mínima do nariz relativo ao contorno numa viragem (paralaxe 3D).
@@ -219,8 +217,7 @@ public final class LivenessSession {
         if isFinished { return frontal && eyesOpen }
 
         // 2) Desafios (janela curta por desafio)
-        let limit = steps[stepIndex] == .smile ? params.smileTimeout : params.stepTimeout
-        if let s0 = stepStart, t - s0 > limit {
+        if let s0 = stepStart, t - s0 > params.stepTimeout {
             coreLog.notice("Desafio \(self.steps[self.stepIndex].rawValue, privacy: .public) falhou por tempo: melhor \(self.bestAmount, format: .fixed(precision: 2)) (1 = limiar), atingido=\(self.poseReached), sorriso=\(String(describing: self.lastSmile), privacy: .public)")
             state = .failed("Demoraste demasiado. Tenta de novo.")
             return false

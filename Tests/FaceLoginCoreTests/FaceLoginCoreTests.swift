@@ -98,6 +98,33 @@ final class LivenessTests: XCTestCase {
     }
 }
 
+final class StepTimeTests: XCTestCase {
+    private func face(yaw: Double = 0) -> FaceSummary {
+        FaceSummary(faceCount: 1, boundingBox: CGRect(x: 0.4, y: 0.3, width: 0.3, height: 0.4), yaw: yaw, eyeOpenness: 0.3)
+    }
+    /// Pede uma viragem, espera `delay` segundos a contar do desafio e só então vira e volta.
+    private func turn(after delay: Double) -> LivenessState {
+        let s = LivenessSession(steps: [.turnLeft], yawSignForUserLeft: 1)
+        var t = 0.0
+        while true {
+            s.process(face(), time: t); t += 0.05
+            if case .performing = s.state { break }
+            if t > 5 { return s.state }
+        }
+        let shown = t
+        while t < shown + delay { s.process(face(), time: t); t += 0.05 }
+        for _ in 0..<3 { s.process(face(yaw: 0.5), time: t); t += 0.05 }
+        s.process(face(), time: t)
+        return s.state
+    }
+
+    func testSlowGestureStillPasses() { XCTAssertEqual(turn(after: 3.3), .passed) }
+
+    func testGestureAfterFourSecondsFails() {
+        guard case .failed = turn(after: 4.3) else { return XCTFail("deveria falhar por tempo") }
+    }
+}
+
 final class SmileTests: XCTestCase {
     /// width: largura da boca (0,40 = séria); smiling: o que diz o detetor (nil = não correu).
     private func face(width: Double = 0.40, smiling: Bool? = nil, yaw: Double = 0) -> FaceSummary {
