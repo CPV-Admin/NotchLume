@@ -137,8 +137,8 @@ struct ExpandedView: View {
                     }
                 }
                 }
-                HeaderButton(symbol: "power", tint: vm.showPowerMenu ? vm.glowColor : .white,
-                            help: "Energia, Não Incomodar e manter acordado") {
+                HeaderButton(symbol: "gearshape.fill", tint: vm.showPowerMenu ? vm.glowColor : .white,
+                            help: "Definições, energia, Não Incomodar e manter acordado") {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
                         vm.showOutputPicker = false
                         vm.showSourcePicker = false
