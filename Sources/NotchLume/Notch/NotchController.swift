@@ -14,7 +14,7 @@ final class NotchController {
     private var panel: NotchPanel!
     private var monitors: [Any] = []
     private var cancellables: Set<AnyCancellable> = []
-    private var pollTimer: Timer?
+    private var pointer: UUID?
     private var pendingExpand: DispatchWorkItem?
     private var pendingCollapse: DispatchWorkItem?
     private var dragBaseline = NSPasteboard(name: .drag).changeCount
@@ -49,8 +49,8 @@ final class NotchController {
     /// Fecha este notch de vez (monitor desligado ou desmarcado).
     func stop() {
         cancelPending()
-        pollTimer?.invalidate()
-        pollTimer = nil
+        if let pointer { PointerWatcher.shared.remove(pointer) }
+        pointer = nil
         monitors.forEach { NSEvent.removeMonitor($0) }
         monitors = []
         cancellables = []
@@ -203,7 +203,8 @@ final class NotchController {
     // MARK: Rato
 
     private func installMonitors() {
-        let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .leftMouseDown, .rightMouseDown, .leftMouseUp]
+        // Só os cliques: os movimentos vêm do PointerWatcher.
+        let mask: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .leftMouseUp]
         if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] event in
             let type = event.type
             MainActor.assumeIsolated { self?.handle(type: type, local: false) }
@@ -216,12 +217,8 @@ final class NotchController {
         }) {
             monitors.append(local)
         }
-        // Rede de segurança (arrastos de ficheiros entre apps, mudanças de ecrã).
-        let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.handle(type: nil, local: false) }
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        pollTimer = timer
+        // Movimentos, arrastos de ficheiros entre apps e mudanças de ecrã.
+        pointer = PointerWatcher.shared.add { [weak self] _ in self?.handle(type: nil, local: false) }
     }
 
     /// Retângulo atual da forma em coordenadas de ecrã.
@@ -265,7 +262,7 @@ final class NotchController {
 
     private func handle(type: NSEvent.EventType?, local: Bool) {
         guard !isSuspended else { return }
-        let point = NSEvent.mouseLocation
+        let point = PointerWatcher.location
         if type == .leftMouseDown || type == .rightMouseDown {
             dragBaseline = NSPasteboard(name: .drag).changeCount
         }
@@ -303,7 +300,7 @@ final class NotchController {
                     let work = DispatchWorkItem { [weak self] in
                         guard let self else { return }
                         self.pendingExpand = nil
-                        if self.hotZone.contains(NSEvent.mouseLocation) { self.viewModel.expand() }
+                        if self.hotZone.contains(PointerWatcher.location) { self.viewModel.expand() }
                     }
                     pendingExpand = work
                     DispatchQueue.main.asyncAfter(deadline: .now() + max(0.02, settings.hoverDelay), execute: work)
@@ -332,7 +329,7 @@ final class NotchController {
                 let work = DispatchWorkItem { [weak self] in
                     guard let self else { return }
                     self.pendingCollapse = nil
-                    if !self.hotZone.contains(NSEvent.mouseLocation) && !self.viewModel.stickyUntilHover { self.viewModel.collapse() }
+                    if !self.hotZone.contains(PointerWatcher.location) && !self.viewModel.stickyUntilHover { self.viewModel.collapse() }
                 }
                 pendingCollapse = work
                 DispatchQueue.main.asyncAfter(deadline: .now() + max(0.05, settings.collapseDelay), execute: work)
@@ -358,7 +355,7 @@ final class NotchController {
     }
 
     private func updateMousePassthrough(inside: Bool? = nil) {
-        let isInside = inside ?? hotZone.contains(NSEvent.mouseLocation)
+        let isInside = inside ?? hotZone.contains(PointerWatcher.location)
         let shouldIgnore = !(isInside || viewModel.state == .expanded && viewModel.isDropTargeted)
         if panel.ignoresMouseEvents != shouldIgnore {
             panel.ignoresMouseEvents = shouldIgnore
@@ -376,7 +373,7 @@ final class NotchController {
         guard viewModel.state != .expanded else { return }
         viewModel.peek()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-            guard let self, !self.hotZone.contains(NSEvent.mouseLocation) else { return }
+            guard let self, !self.hotZone.contains(PointerWatcher.location) else { return }
             self.viewModel.unpeek()
         }
     }

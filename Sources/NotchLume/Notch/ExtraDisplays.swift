@@ -57,7 +57,7 @@ final class ExtraDisplays: ObservableObject {
     private var onOpenSettings: (() -> Void)?
     private var onQuit: (() -> Void)?
     private var timer: Timer?
-    private var mouseMonitors: [Any] = []
+    private var pointer: UUID?
     private var cancellables: Set<AnyCancellable> = []
 
     // MARK: Escolha
@@ -189,21 +189,14 @@ final class ExtraDisplays: ObservableObject {
         }
         RunLoop.main.add(t, forMode: .common)
         timer = t
-        let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
-        if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] _ in
-            MainActor.assumeIsolated { self?.pointerMoved(to: NSEvent.mouseLocation) }
-        }) { mouseMonitors.append(global) }
-        if let local = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] event in
-            self?.pointerMoved(to: NSEvent.mouseLocation)
-            return event
-        }) { mouseMonitors.append(local) }
+        pointer = PointerWatcher.shared.add { [weak self] point in self?.pointerMoved(to: point) }
     }
 
     private func stopWatching() {
         timer?.invalidate()
         timer = nil
-        mouseMonitors.forEach { NSEvent.removeMonitor($0) }
-        mouseMonitors = []
+        if let pointer { PointerWatcher.shared.remove(pointer) }
+        pointer = nil
         conceal?.cancel()
         conceal = nil
         revealed = nil
@@ -282,7 +275,7 @@ final class ExtraDisplays: ObservableObject {
         guard windows.menuBar(on: display) != nil else { return false }
         if stays || windows.showsDesktop(on: display) { return true }
         // Em ecrã inteiro a barra de menus também desce quando o rato vai ao topo: é passageiro, fica como estava.
-        let passing = band.insetBy(dx: 0, dy: -6).contains(NSEvent.mouseLocation)
+        let passing = band.insetBy(dx: 0, dy: -6).contains(PointerWatcher.location)
             || controller.viewModel.isExpanded || windows.menuOpen(on: display)
         return passing ? menuBarHere[id] ?? false : true
     }
@@ -312,7 +305,7 @@ final class ExtraDisplays: ObservableObject {
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.conceal = nil
-            guard let id = self.revealed, self.barUnder(NSEvent.mouseLocation) != id else { return }
+            guard let id = self.revealed, self.barUnder(PointerWatcher.location) != id else { return }
             // Com um menu aberto a barra continua afastada.
             if WindowSnapshot().menuOpen(on: CGDisplayBounds(id)) { self.concealSoon() } else { self.setRevealed(nil) }
         }
