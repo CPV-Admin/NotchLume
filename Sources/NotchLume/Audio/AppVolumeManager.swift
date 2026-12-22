@@ -31,6 +31,7 @@ final class AppVolumeManager: ObservableObject {
     private var masterGain: Float = 1
     private var timer: Timer?
     private var visible = false
+    private var viewers = 0
     private var outputUID: String?
     private var lastSeen: [String: Date] = [:]
     /// Quem é cada objeto de processo (resolver isto é caro): nil = processo a ignorar.
@@ -70,7 +71,9 @@ final class AppVolumeManager: ObservableObject {
 
     /// O separador está à vista: atualiza mais vezes.
     func setVisible(_ v: Bool) {
-        visible = v
+        // Pode estar aberto em mais do que um notch: conta quantos.
+        viewers = max(0, viewers + (v ? 1 : -1))
+        visible = viewers > 0
         if v { refresh() }
     }
 

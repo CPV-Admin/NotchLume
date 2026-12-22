@@ -80,9 +80,16 @@ final class NotchViewModel: ObservableObject {
     static let closeSpring = Animation.spring(response: 0.36, dampingFraction: 0.9)
     static let peekSpring = Animation.spring(response: 0.28, dampingFraction: 0.62)
 
-    init(services: AppServices, geometry: NotchGeometry) {
+    /// O notch do Mac. Os dos monitores externos não mostram a cena do rosto: a câmara está no Mac.
+    let isPrimary: Bool
+    /// Monitor externo: os ícones do macOS não estão à vista (app em ecrã inteiro ou tapados pela barra preta).
+    /// `nil` no ecrã do Mac.
+    @Published var menuBarHidden: Bool?
+
+    init(services: AppServices, geometry: NotchGeometry, isPrimary: Bool = true) {
         self.services = services
         self.geometry = geometry
+        self.isPrimary = isPrimary
         // Republica quando os serviços que influenciam o tamanho mudam.
         services.settings.objectWillChange
             .merge(with: services.nowPlaying.objectWillChange, services.focus.objectWillChange,
@@ -103,7 +110,6 @@ final class NotchViewModel: ObservableObject {
         services.toasts.objectWillChange
             .sink { [weak self] in self?.objectWillChange.send() }
             .store(in: &cancellables)
-        services.canShowHUD = { [weak self] in self?.state != .expanded }
         observeFaceScene()
     }
 
@@ -127,20 +133,23 @@ final class NotchViewModel: ObservableObject {
         if !tabs.isEmpty && !tabs.contains(tab) { tab = tabs[0] }
     }
 
+    /// Há uma app em ecrã inteiro neste ecrã (ou, num monitor externo, a barra preta está a tapar os ícones).
+    var isFullscreen: Bool { menuBarHidden ?? services.fullscreen.isFullscreen }
+
     var fullscreenMusic: Bool {
         settings.showLiveActivity && settings.moduleMusic && services.nowPlaying.liveSource != nil
     }
 
     /// Em ecrã inteiro com música: barra de controlos fixa por baixo do notch, sem o abrir.
     var fullscreenControls: Bool {
-        settings.fullscreenControls && services.fullscreen.isFullscreen && fullscreenMusic && liveActivity == .battery
+        settings.fullscreenControls && isFullscreen && fullscreenMusic && liveActivity == .battery
     }
 
     var liveActivity: LiveActivity {
         // A gravar: ponto vermelho e tempo, acima de tudo.
         if services.recorder.isRecording { return .recording }
         // Rosto: verificação, ✓ / ✗ no notch.
-        if settings.moduleFace, services.face.phase != .idle { return .face }
+        if isPrimary, settings.moduleFace, services.face.phase != .idle { return .face }
         // Olá ao desbloquear e avisos das encomendas.
         if services.toasts.current != nil { return .toast }
         // Partilha com o telemóvel: pedidos, progresso e resultado.
@@ -151,7 +160,7 @@ final class NotchViewModel: ObservableObject {
         if services.hud.current != nil { return .hud }
         if settings.moduleDownloads, !services.downloads.active.isEmpty || services.downloads.finished != nil { return .download }
         // Em ecrã inteiro não há barra de menus: a bateria fica sempre à vista (pedido explícito, antes da música).
-        if settings.fullscreenBattery, services.fullscreen.isFullscreen, services.battery.hasBattery { return .battery }
+        if settings.fullscreenBattery, isFullscreen, services.battery.hasBattery { return .battery }
         if settings.showLiveActivity {
             if settings.moduleMusic, services.nowPlaying.liveSource != nil { return .music }
             if settings.moduleFocus, services.focus.isRunning { return .focus }

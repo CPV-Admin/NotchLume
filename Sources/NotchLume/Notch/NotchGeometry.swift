@@ -11,15 +11,26 @@ struct NotchGeometry: Equatable {
     /// Distância entre o topo do ecrã e a pílula (0 com notch).
     var collapsedTopInset: CGFloat
     var displayID: CGDirectDisplayID
+    /// Não há recorte físico: o notch é desenhado (monitores externos).
+    var isVirtual = false
 
-    static func detect() -> NotchGeometry {
+    @MainActor static func detect() -> NotchGeometry {
         let screens = NSScreen.screens
         let screen = screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main ?? screens.first
         guard let screen else {
             return NotchGeometry(screenFrame: CGRect(x: 0, y: 0, width: 1440, height: 900), hasNotch: false,
                                  notchWidth: 180, notchHeight: 24, collapsedTopInset: 3, displayID: 0)
         }
-        return make(for: screen)
+        return ExtraDisplays.isOn(screen) ? external(for: screen) : make(for: screen)
+    }
+
+    /// Notch desenhado num monitor externo: a largura do do Mac, encostado ao topo e da altura da barra de menus.
+    static func external(for screen: NSScreen) -> NotchGeometry {
+        let mac = NSScreen.screens.first { $0.safeAreaInsets.top > 0 }.map { make(for: $0) }
+        let menuBar = screen.frame.maxY - screen.visibleFrame.maxY
+        return NotchGeometry(screenFrame: screen.frame, hasNotch: true, notchWidth: mac?.notchWidth ?? 200,
+                             notchHeight: (20...60).contains(menuBar) ? menuBar : 30, collapsedTopInset: 0,
+                             displayID: screen.displayID, isVirtual: true)
     }
 
     static func make(for screen: NSScreen) -> NotchGeometry {
@@ -39,6 +50,12 @@ struct NotchGeometry: Equatable {
         let pillHeight = min(max(barHeight - 6, 20), 26)
         return NotchGeometry(screenFrame: frame, hasNotch: false, notchWidth: 168, notchHeight: pillHeight,
                              collapsedTopInset: max(2, (barHeight - pillHeight) / 2), displayID: id)
+    }
+}
+
+extension NSScreen {
+    var displayID: CGDirectDisplayID {
+        (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
     }
 }
 

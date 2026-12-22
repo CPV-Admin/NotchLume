@@ -37,6 +37,15 @@ final class SettingsStore: ObservableObject {
     /// Em ecrã inteiro (sem barra de menus), mostra sempre a bateria à volta do notch.
     @Published var fullscreenBattery: Bool { didSet { save(fullscreenBattery, "fullscreenBattery") } }
     @Published var fullscreenControls: Bool { didSet { save(fullscreenControls, "fullscreenControls") } }
+    /// Monitores externos com notch (UUID). `nil` = ainda não escolheu.
+    @Published var extraDisplays: [String]? { didSet { defaults.set(extraDisplays, forKey: "notchlume.extraDisplays") } }
+    /// Sem escolha feita, o maior monitor externo tem notch.
+    let extraDisplayAuto: Bool
+    /// Barra preta no topo dos monitores com notch desenhado.
+    @Published var displayBar: Bool { didSet { save(displayBar, "displayBar") } }
+    /// A barra preta tapa os menus e os ícones do macOS até o rato lá chegar.
+    @Published var displayBarHidesItems: Bool { didSet { save(displayBarHidesItems, "displayBarHidesItems") } }
+    @Published var externalFullscreen: ExternalFullscreenMode { didSet { save(externalFullscreen.rawValue, "externalFullscreen") } }
     @Published var moduleDownloads: Bool { didSet { save(moduleDownloads, "moduleDownloads") } }
     @Published var notchProximity: Bool { didSet { save(notchProximity, "notchProximity") } }
     @Published var realVisualizer: Bool { didSet { save(realVisualizer, "realVisualizer") } }
@@ -101,6 +110,10 @@ final class SettingsStore: ObservableObject {
             "notchlume.showLiveActivity": true,
             "notchlume.fullscreenBattery": true,
             "notchlume.fullscreenControls": true,
+            "notchlume.extraDisplayAuto": false,
+            "notchlume.displayBar": true,
+            "notchlume.displayBarHidesItems": true,
+            "notchlume.externalFullscreen": ExternalFullscreenMode.notch.rawValue,
             "notchlume.moduleDownloads": true,
             "notchlume.notchProximity": true,
             "notchlume.realVisualizer": true,
@@ -150,6 +163,11 @@ final class SettingsStore: ObservableObject {
         showLiveActivity = d.bool(forKey: "notchlume.showLiveActivity")
         fullscreenBattery = d.bool(forKey: "notchlume.fullscreenBattery")
         fullscreenControls = d.bool(forKey: "notchlume.fullscreenControls")
+        extraDisplays = d.stringArray(forKey: "notchlume.extraDisplays")
+        extraDisplayAuto = d.bool(forKey: "notchlume.extraDisplayAuto")
+        displayBar = d.bool(forKey: "notchlume.displayBar")
+        displayBarHidesItems = d.bool(forKey: "notchlume.displayBarHidesItems")
+        externalFullscreen = ExternalFullscreenMode(rawValue: d.string(forKey: "notchlume.externalFullscreen") ?? "") ?? .notch
         moduleDownloads = d.bool(forKey: "notchlume.moduleDownloads")
         notchProximity = d.bool(forKey: "notchlume.notchProximity")
         realVisualizer = d.bool(forKey: "notchlume.realVisualizer")

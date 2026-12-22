@@ -50,6 +50,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.onQuit = { NSApp.terminate(nil) }
         self.notchController = controller
         controller.start()
+        ExtraDisplays.shared.start(services: services, primary: controller,
+                                   onOpenSettings: controller.onOpenSettings, onQuit: controller.onQuit)
 
         if !UserDefaults.standard.bool(forKey: "notchlume.hasLaunchedBefore") {
             UserDefaults.standard.set(true, forKey: "notchlume.hasLaunchedBefore")

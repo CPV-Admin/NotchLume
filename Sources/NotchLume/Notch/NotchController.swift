@@ -22,9 +22,46 @@ final class NotchController {
     /// Margem à volta da forma para o brilho e a sombra não ficarem cortados.
     private let margin = CGSize(width: 70, height: 60)
 
-    init(services: AppServices) {
+    /// Onde fica este notch; `nil` se o monitor já não está ligado.
+    private let locate: @MainActor () -> NotchGeometry?
+
+    /// Escondido: não aparece nem reage ao rato (monitor externo com uma app em ecrã inteiro).
+    var isSuspended = false {
+        didSet {
+            guard isSuspended != oldValue else { return }
+            if isSuspended {
+                cancelPending()
+                viewModel.forceCollapse()
+                panel?.orderOut(nil)
+            } else {
+                showPanel()
+            }
+        }
+    }
+
+    init(services: AppServices, isPrimary: Bool = true,
+         locate: @escaping @MainActor () -> NotchGeometry? = { NotchGeometry.detect() }) {
         self.services = services
-        self.viewModel = NotchViewModel(services: services, geometry: .detect())
+        self.locate = locate
+        self.viewModel = NotchViewModel(services: services, geometry: locate() ?? .detect(), isPrimary: isPrimary)
+    }
+
+    /// Fecha este notch de vez (monitor desligado ou desmarcado).
+    func stop() {
+        cancelPending()
+        pollTimer?.invalidate()
+        pollTimer = nil
+        monitors.forEach { NSEvent.removeMonitor($0) }
+        monitors = []
+        cancellables = []
+        viewModel.forceCollapse()
+        guard let panel else { return }
+        panel.orderOut(nil)
+        // As vistas abertas ainda têm de se despedir (onDisappear) antes de a janela acabar.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            panel.contentView = nil
+            panel.close()
+        }
     }
 
     func start() {
@@ -33,13 +70,13 @@ final class NotchController {
         installMonitors()
 
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
-            .sink { [weak self] _ in self?.screensChanged() }
+            .sink { [weak self] _ in self?.relocate() }
             .store(in: &cancellables)
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.activeSpaceDidChangeNotification)
-            .sink { [weak self] _ in self?.panel.orderFrontRegardless() }
+            .sink { [weak self] _ in self?.showPanel() }
             .store(in: &cancellables)
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
-            .sink { [weak self] _ in self?.screensChanged() }
+            .sink { [weak self] _ in self?.relocate() }
             .store(in: &cancellables)
 
         let settings = services.settings
@@ -118,10 +155,15 @@ final class NotchController {
         hosting.wantsLayer = true
         hosting.layer?.backgroundColor = .clear
         panel.contentView = hosting
-        panel.orderFrontRegardless()
+        showPanel()
+    }
+
+    private func showPanel() {
+        if !isSuspended { panel?.orderFrontRegardless() }
     }
 
     private func layoutPanel() {
+        guard let panel else { return }
         let g = viewModel.geometry
         let largest = viewModel.largestExpandedSize
         let shapeWidth = max(largest.width, viewModel.collapsedSize.width + 200)
@@ -130,11 +172,12 @@ final class NotchController {
         let frame = NSRect(x: (g.screenFrame.midX - width / 2).rounded(), y: g.screenFrame.maxY - height,
                            width: width.rounded(), height: height.rounded())
         panel.setFrame(frame, display: true)
-        panel.orderFrontRegardless()
+        showPanel()
     }
 
-    private func screensChanged() {
-        let g = NotchGeometry.detect()
+    /// Volta a medir o ecrã (monitores ligados/desligados, resolução, escolha nas Definições).
+    func relocate() {
+        guard let g = locate() else { return }
         if g != viewModel.geometry {
             viewModel.forceCollapse()
             viewModel.geometry = g
@@ -144,12 +187,14 @@ final class NotchController {
 
     private func stateChanged(_ state: NotchState) {
         panel.allowsKeyFocus = state == .expanded
+        // As gravações começam no ecrã deste notch.
+        if state == .expanded { services.recorder.displayID = viewModel.geometry.displayID }
         if state == .collapsed {
             cancelPending()
             if panel.isKeyWindow {
                 // Devolve o teclado à app que estava a ser usada.
                 panel.orderOut(nil)
-                panel.orderFrontRegardless()
+                showPanel()
             }
         }
         updateMousePassthrough()
@@ -180,7 +225,7 @@ final class NotchController {
     }
 
     /// Retângulo atual da forma em coordenadas de ecrã.
-    private var shapeRect: CGRect {
+    var shapeRect: CGRect {
         let g = viewModel.geometry
         let size = viewModel.currentSize
         let top = g.screenFrame.maxY - viewModel.currentTopInset
@@ -219,6 +264,7 @@ final class NotchController {
     }
 
     private func handle(type: NSEvent.EventType?, local: Bool) {
+        guard !isSuspended else { return }
         let point = NSEvent.mouseLocation
         if type == .leftMouseDown || type == .rightMouseDown {
             dragBaseline = NSPasteboard(name: .drag).changeCount

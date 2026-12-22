@@ -38,9 +38,12 @@ final class ScreenRecorder: NSObject, ObservableObject {
         return saveFolder.appendingPathComponent("\(prefix) \(f.string(from: Date())).\(ext)")
     }
 
-    /// O ecrã com o notch (ou o principal).
-    private static var targetScreen: NSScreen {
-        NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main ?? NSScreen.screens[0]
+    /// Ecrã do último notch aberto: é lá que se grava.
+    var displayID: CGDirectDisplayID?
+
+    /// O ecrã do notch usado (ou o do Mac, ou o principal).
+    private var targetScreen: NSScreen {
+        NSScreen.screens.first { $0.displayID == displayID } ?? NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main ?? NSScreen.screens[0]
     }
 
     // MARK: Captura de zona
@@ -68,13 +71,13 @@ final class ScreenRecorder: NSObject, ObservableObject {
 
     func recordScreen() {
         guard !isRecording else { return }
-        let screen = Self.targetScreen
+        let screen = targetScreen
         Task { await start(screen: screen, rect: nil) }
     }
 
     func recordRegion() {
         guard !isRecording, selector == nil else { return }
-        let screen = Self.targetScreen
+        let screen = targetScreen
         let sel = RegionSelectorWindow(screen: screen) { [weak self] rect in
             guard let self else { return }
             self.selector?.orderOut(nil)

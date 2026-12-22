@@ -55,7 +55,8 @@ struct NotchRootView: View {
                         .transition(.opacity.animation(.easeInOut(duration: 0.18)))
                 }
                 // O recorte da câmara não aparece em capturas nem gravações: aí lê-se o nome da app.
-                if vm.geometry.hasNotch {
+                // Num monitor externo não há câmara a tapá-lo: só aparece com o notch aberto.
+                if vm.geometry.hasNotch && (!vm.geometry.isVirtual || vm.isExpanded) {
                     NotchLumeMark()
                         .frame(width: vm.geometry.notchWidth, height: vm.geometry.notchHeight)
                         .allowsHitTesting(false)

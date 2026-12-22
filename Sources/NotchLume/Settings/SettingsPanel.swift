@@ -126,6 +126,7 @@ private struct GeneralPane: View {
 
 private struct AppearancePane: View {
     @EnvironmentObject private var settings: SettingsStore
+    @ObservedObject private var displays = ExtraDisplays.shared
     private let swatches = ["#8C7BFF", "#5CE1E6", "#7CF29A", "#FFB86B", "#FF6B9A", "#F5F5F7"]
 
     var body: some View {
@@ -178,6 +179,50 @@ private struct AppearancePane: View {
                 SToggle("O notch cresce e brilha quando o rato se aproxima", symbol: "sparkles", isOn: $settings.notchProximity)
                 SToggle("Barras da música ao ritmo real do som", symbol: "waveform", isOn: $settings.realVisualizer)
                 SNote("Usa a captura de som do macOS só para medir o ritmo (nada é gravado). Enquanto toca música, o macOS mostra um ponto roxo na barra de menus.")
+            }
+            SGroup("Outros monitores") {
+                if displays.connected.isEmpty {
+                    SNote("Liga um monitor para lá teres também o notch.")
+                } else {
+                    ForEach(displays.connected) { display in
+                        SToggle("Notch no \(display.name)", symbol: "display",
+                                subtitle: "\(Int(display.size.width)) × \(Int(display.size.height))",
+                                isOn: Binding(get: { ExtraDisplays.isOn(display) }, set: { ExtraDisplays.set(display, on: $0) }))
+                    }
+                    if displays.connected.contains(where: { ExtraDisplays.isOn($0) }) {
+                        SToggle("Barra preta no topo, como no Mac", symbol: "menubar.rectangle", isOn: $settings.displayBar)
+                        if settings.displayBar {
+                            SToggle("Esconder os menus e ícones do macOS na barra", symbol: "eye.slash",
+                                    subtitle: settings.displayBarHidesItems
+                                        ? "Aparecem quando levas o rato ao topo."
+                                        : "Com um fundo de ecrã claro, as letras podem não se ler sobre o preto.",
+                                    isOn: $settings.displayBarHidesItems)
+                        }
+                        SRow(title: displays.menuBarStays ? "Se a app esconder a barra de menus" : "Com uma app em ecrã inteiro",
+                             symbol: "arrow.up.left.and.arrow.down.right") {
+                            Picker("Com uma app em ecrã inteiro", selection: $settings.externalFullscreen) {
+                                ForEach(ExternalFullscreenMode.allCases) { Text($0.label).tag($0) }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .controlSize(.small)
+                            .fixedSize()
+                        }
+                        if settings.displayBar {
+                            if displays.menuBarStays {
+                                SNote("A barra fica também em ecrã inteiro, com as apps por baixo.")
+                            } else {
+                                SNote("Falta um passo para a barra ficar também em ecrã inteiro, com a app por baixo: nas definições da barra de menus do macOS, põe «Ocultar e mostrar automaticamente a barra de menus» em «Nunca».", warning: true)
+                                SButton(title: "Abrir definições da barra de menus", symbol: "gearshape") {
+                                    if let url = URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension") {
+                                        NSWorkspace.shared.open(url)
+                                    }
+                                }
+                                .padding(.top, 4)
+                            }
+                        }
+                    }
+                }
             }
             HStack { SButton(title: "Repor aparência", symbol: "arrow.counterclockwise") { settings.resetAppearance() }; Spacer() }
         }
