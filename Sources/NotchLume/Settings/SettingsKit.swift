@@ -17,13 +17,14 @@ extension EnvironmentValues {
 }
 
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case general, appearance, modules, about
+    case general, appearance, modules, face, about
     var id: String { rawValue }
     var title: String {
         switch self {
         case .general: return "Geral"
         case .appearance: return "Aparência"
         case .modules: return "Módulos"
+        case .face: return "Rosto"
         case .about: return "Sobre"
         }
     }
@@ -32,6 +33,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .general: return "gearshape"
         case .appearance: return "paintpalette"
         case .modules: return "square.grid.2x2"
+        case .face: return "faceid"
         case .about: return "info.circle"
         }
     }

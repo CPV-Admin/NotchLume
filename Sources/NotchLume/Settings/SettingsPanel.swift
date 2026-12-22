@@ -68,6 +68,7 @@ struct SettingsPanel: View {
         case .general: GeneralPane()
         case .appearance: AppearancePane()
         case .modules: ModulesPane()
+        case .face: FaceTabPane()
         case .about: AboutPane()
         }
     }
@@ -213,7 +214,7 @@ private struct ModulesPane: View {
                 if settings.moduleFace {
                     SRow(title: "Rosto") {
                         HStack(spacing: 6) {
-                            SButton(title: "Definições…") { FaceModule.shared.showSettings() }
+                            SButton(title: "Definições completas…") { FaceModule.shared.showSettings() }
                             SButton(title: "Testar") { FaceModule.shared.testFace() }
                             SButton(title: "Bloquear já") { FaceModule.shared.lockNow() }
                         }
@@ -330,5 +331,63 @@ private struct AboutPane: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
+    }
+}
+
+
+// MARK: - Rosto
+
+/// Definições do Rosto dentro do notch; o registo, as apps bloqueadas e a palavra-passe ficam na janela grande.
+private struct FaceTabPane: View {
+    @EnvironmentObject private var settings: SettingsStore
+    @ObservedObject private var face = FaceQuickSettings.shared
+    @Environment(\.settingsAccent) private var accent
+
+    var body: some View {
+        VStack(spacing: 12) {
+            SGroup("Rosto") {
+                SToggle("Rosto ligado", symbol: "faceid",
+                        subtitle: "A câmara só liga quando é preciso.", isOn: $settings.moduleFace)
+                if settings.moduleFace {
+                    SRow(title: "Definições completas do Rosto", symbol: "arrow.up.forward.app",
+                         subtitle: "Registar o rosto, apps bloqueadas, sudo e palavra-passe do ecrã.") {
+                        SButton(title: "Abrir em grande", symbol: "arrow.up.left.and.arrow.down.right", prominent: true) {
+                            FaceModule.shared.showSettings()
+                        }
+                    }
+                    SRow(title: face.appearanceCount > 0 ? "Rosto registado" : "Rosto por registar",
+                         symbol: face.appearanceCount > 0 ? "checkmark.circle.fill" : "exclamationmark.circle",
+                         subtitle: summary) {
+                        HStack(spacing: 6) {
+                            SButton(title: "Testar") { FaceModule.shared.testFace() }
+                            SButton(title: "Bloquear já") { FaceModule.shared.lockNow() }
+                        }
+                    }
+                }
+            }
+            if settings.moduleFace {
+                SGroup("Segurança") {
+                    SToggle("Desbloquear o ecrã com o rosto", symbol: "lock.open.display",
+                            subtitle: "Precisa da palavra-passe guardada e da Acessibilidade.", isOn: $face.screenUnlock)
+                    SToggle("Bloquear o Mac quando sais", symbol: "figure.walk.departure", isOn: $face.awayLock)
+                    if face.awayLock {
+                        SStepper(title: "Bloquear após", value: $face.awaySeconds, range: 15...180, step: 15,
+                                 unit: "s", symbol: "timer")
+                    }
+                    SToggle("Esconder o ecrã se alguém espreitar", symbol: "eye.slash", isOn: $face.peekShield)
+                    SToggle("Flash de cores contra fotos (experimental)", symbol: "sparkles", isOn: $face.flashCheck)
+                }
+            } else {
+                SNote("Liga o Rosto para desbloquear apps, o sudo e o ecrã com o teu rosto.")
+            }
+        }
+        .onAppear { face.refreshSudo() }
+    }
+
+    private var summary: String {
+        let apps = face.lockedAppsCount
+        return "\(face.appearanceCount) \(face.appearanceCount == 1 ? "aparência" : "aparências")"
+            + " · \(apps) \(apps == 1 ? "app bloqueada" : "apps bloqueadas")"
+            + " · sudo \(face.sudoActive ? "ativo" : "inativo")"
     }
 }
