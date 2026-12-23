@@ -23,6 +23,7 @@ public final class FaceModule: ObservableObject {
         case success(String)
         case failure(title: String, message: String, canRetry: Bool)
         case notice(String, symbol: String)
+        case prompt(title: String, message: String, button: String)
     }
 
     @Published public private(set) var phase: Phase = .idle
@@ -30,9 +31,14 @@ public final class FaceModule: ObservableObject {
     /// Há uma cena do rosto a decorrer (ou o seu resultado) que tem de se ver no notch fechado.
     public var sceneActive: Bool {
         switch phase {
-        case .verifying, .enrolling, .success, .failure: return true
+        case .verifying, .enrolling, .success, .failure, .prompt: return true
         case .idle, .notice: return false
         }
+    }
+    /// Falta fazer alguma coisa nas definições: vê-se nos notches de todos os monitores.
+    public var isPrompting: Bool {
+        if case .prompt = phase { return true }
+        return false
     }
     @Published public private(set) var previewSession: AVCaptureSession?
     @Published public private(set) var isEnrolled = false
@@ -65,6 +71,7 @@ public final class FaceModule: ObservableObject {
         case .success(let s): return .success(s)
         case .failure(let t, let m, let r): return .failure(title: t, message: m, canRetry: r)
         case .notice(let t, let s): return .notice(t, symbol: s)
+        case .prompt(let t, let m, let b): return .prompt(title: t, message: m, button: b)
         }
     }
 
@@ -97,6 +104,10 @@ public final class FaceModule: ObservableObject {
         NotchModel.shared.collapse()
         settingsWindow?.close()
     }
+
+    /// Ao abrir a app, mesmo com o módulo desligado: apaga a palavra-passe que uma versão anterior deixou no
+    /// Porta-chaves e que esta já não usa.
+    public func forgetOldPassword() { LoginKeychain.refresh() }
 
     // MARK: Ações
 

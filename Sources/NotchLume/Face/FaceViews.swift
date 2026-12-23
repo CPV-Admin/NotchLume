@@ -33,6 +33,8 @@ struct FaceLeftWing: View {
                 .transition(.scale.combined(with: .opacity))
         case .notice(_, let symbol):
             Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(.orange)
+        case .prompt:
+            Image(systemName: "key.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(.orange)
         default:
             Image(systemName: "faceid").font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(vm.glowColor).symbolEffect(.pulse, options: .repeating)
@@ -46,6 +48,7 @@ struct FaceLeftWing: View {
         case .success(let s): return s
         case .failure(let t, _, _): return t
         case .notice(let t, _): return t
+        case .prompt(let t, _, _): return t
         case .idle: return ""
         }
     }
@@ -55,6 +58,7 @@ struct FaceLeftWing: View {
 struct FaceRightWing: View {
     let height: CGFloat
     @EnvironmentObject private var face: FaceModule
+    @EnvironmentObject private var vm: NotchViewModel
 
     var body: some View {
         HStack(spacing: 6) {
@@ -64,6 +68,9 @@ struct FaceRightWing: View {
             case .failure(_, _, let canRetry):
                 if canRetry { pill("Tentar de novo") { face.retry() } }
                 round("xmark") { face.cancel() }
+            case .prompt(_, _, let button):
+                pill(button) { face.dismiss(); vm.showFacePanel(tab: .lock) }
+                round("xmark") { face.dismiss() }
             default:
                 EmptyView()
             }
@@ -107,7 +114,7 @@ struct FaceDropdown: View {
         switch phase {
         case .verifying: return 96
         case .enrolling: return 148
-        case .failure: return 30
+        case .failure, .prompt: return 30
         default: return 0
         }
     }
@@ -143,7 +150,7 @@ struct FaceDropdown: View {
             }
             .padding(.bottom, 8)
             .transition(.opacity)
-        case .failure(_, let message, _):
+        case .failure(_, let message, _), .prompt(_, let message, _):
             Text(message)
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .foregroundStyle(Color.white.opacity(0.75))

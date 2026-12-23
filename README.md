@@ -51,13 +51,15 @@ Precisa de Xcode (Swift 5.10+). Para as autorizações não se perderem a cada c
 
 ## Privacidade
 - Tudo é processado **no teu Mac**. Não há contas, nem telemetria.
-- O rosto fica num ficheiro local (modo 0600); nada sai do computador. A palavra-passe do ecrã bloqueado (opcional) fica no Keychain.
+- O rosto fica num ficheiro local (modo 0600); nada sai do computador. A palavra-passe do ecrã bloqueado (opcional) fica no Porta-chaves do macOS e não se perde quando atualizas a app.
 - Pedidos à rede: letras (LRCLIB, só título/artista/álbum/duração), tempo (Open-Meteo, localização arredondada a ~1 km) e, se ativares, tracking de encomendas.
 - A partilha de ficheiros só aceita ligações da **mesma rede local** e é cifrada (P-256 + AES-GCM). Cada pedido tem de ser aceite à mão.
 
 ## Segurança do módulo Rosto
 O módulo Rosto mexe em coisas sensíveis (`sudo`, ecrã de bloqueio). O que foi feito:
 - Nunca guarda palavras-passe em texto simples nem as escreve em logs.
+- A palavra-passe do ecrã bloqueado está à guarda de um pequeno serviço dentro da app ([`vault/`](vault)), que só a entrega ao NotchLume assinado com o mesmo certificado.
+- A app recusa código de outros programas, para que nenhum possa pedir a palavra-passe em nome dela.
 - O `sudo` com o rosto é opcional, e se o rosto falhar ou for ambíguo, volta à palavra-passe normal.
 - O módulo PAM só confia num executável do NotchLume com dono *root*; rejeita qualquer outro processo.
 - Prova de vida (piscar/virar a cabeça), deteção de mãos/ecrãs e flash de cores contra fotos e vídeos.

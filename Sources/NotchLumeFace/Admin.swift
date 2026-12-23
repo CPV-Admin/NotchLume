@@ -162,6 +162,14 @@ public final class FaceAdmin: ObservableObject {
         }
     }
     public var hasPassword: Bool { LoginKeychain.hasPassword }
+    /// Explica onde fica a palavra-passe ou porque é preciso escrevê-la outra vez.
+    public var passwordNote: String {
+        guard Vault.isAvailable else { return "Fica no teu Porta-chaves, neste Mac. Muda-a aqui se mudares a do Mac." }
+        return LoginKeychain.needsRetyping
+            ? "A versão anterior guardou-a de uma forma que se perdia ao atualizar. Escreve-a só mais esta vez."
+            : "Fica no teu Porta-chaves, neste Mac, e mantém-se nas atualizações. Muda-a aqui se mudares a do Mac."
+    }
+    public func refreshPassword() { LoginKeychain.refresh { [weak self] in self?.objectWillChange.send() } }
     /// Verifica e guarda a palavra-passe do Mac no Porta-chaves; devolve a mensagem para mostrar.
     public func savePassword(_ password: String) -> String {
         guard !password.isEmpty else { return "" }
@@ -171,14 +179,19 @@ public final class FaceAdmin: ObservableObject {
         objectWillChange.send()
         return ok ? "Guardada." : "Não foi possível guardar."
     }
-    public func deletePassword() { LoginKeychain.delete(); objectWillChange.send() }
+    /// Sem palavra-passe não há desbloqueio: apagá-la desliga-o, tal como guardá-la o liga.
+    public func deletePassword() {
+        LoginKeychain.delete()
+        Settings.shared.screenUnlock = false
+        objectWillChange.send()
+    }
 
     // MARK: Geral
 
     public var flashCheck: Bool { get { Settings.shared.flashCheck } set { Settings.shared.flashCheck = newValue } }
     /// Apaga o rosto, a palavra-passe guardada e o sudo com o rosto.
     public func removeAllData() {
-        LoginKeychain.delete()
+        deletePassword()
         ProfileStore.shared.reset()
         if let script = Bundle.main.path(forResource: "rosto-remover", ofType: "sh") { _ = try? AdminRunner.run(script, []) }
         objectWillChange.send()

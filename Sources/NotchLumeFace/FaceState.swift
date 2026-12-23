@@ -11,6 +11,7 @@ enum NotchPhase: Equatable {
     case success(String)
     case failure(title: String, message: String, canRetry: Bool)
     case notice(String, symbol: String)
+    case prompt(title: String, message: String, button: String)   // falta fazer alguma coisa nas definições
 }
 
 final class NotchModel: ObservableObject {
@@ -19,7 +20,6 @@ final class NotchModel: ObservableObject {
     /// Ação do botão "Tentar de novo".
     var retry: (() -> Void)?
     var cancel: (() -> Void)?
-    var openSettings: (() -> Void)?
 
     var expanded: Bool { phase != .idle }
 

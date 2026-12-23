@@ -54,7 +54,7 @@ final class AppServices {
         share.isEnabled = { [settings] in settings.moduleShare }
         share.onReceived = { [weak self] urls in self?.shelf.add(urls) }
         share.start()
-        if settings.moduleFace { face.start() }
+        if settings.moduleFace { face.start() } else { face.forgetOldPassword() }
         settings.$moduleFace
             .dropFirst()
             .removeDuplicates()

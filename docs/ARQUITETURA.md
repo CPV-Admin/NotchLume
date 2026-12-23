@@ -30,6 +30,7 @@ Sem assinatura Developer ID: num Mac de outra pessoa, na primeira vez é preciso
 - `Widgets/SystemStatus.swift` — bateria (IOKit), Bluetooth (`system_profiler`), brilho (DisplayServices), calendário (EventKit), avisos (`HUDCenter`), cronómetro. `MediaKeyInterceptor.swift` — CGEventTap para as teclas de média.
 - `Widgets/` — Prateleira (arrastar/largar, AirDrop), Foco (Pomodoro), Notas (gravadas em `~/Library/Application Support/NotchLume/notas.txt`).
 - `Settings/` — preferências em UserDefaults e janela de Definições.
+- `vault/` — cofre: serviço XPC mínimo, em C, que guarda segredos no Porta-chaves (na app, `NotchLumeFace/Vault.swift`). Sem um certificado da Apple, o macOS só deixa ler um registo ao executável exato (cdhash) que o guardou, e a palavra-passe perdia-se em cada atualização. Por isso o cofre é o mesmo ficheiro em todas as versões (`scripts/build-vault.sh`; o já publicado está fixado em `vault/publicado.txt`) e só responde à app assinada com o mesmo certificado.
 
 
 ## Partilha de ficheiros com o telemóvel (Android)

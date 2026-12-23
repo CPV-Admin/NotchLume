@@ -289,7 +289,7 @@ private struct FaceLockPane: View {
             SGroup("2. A tua palavra-passe do Mac") {
                 SRow(title: admin.hasPassword ? "Guardada" : "Por guardar",
                      symbol: admin.hasPassword ? "checkmark.circle.fill" : "circle",
-                     subtitle: "Fica no teu Porta-chaves, neste Mac. Muda-a aqui se mudares a do Mac.") {
+                     subtitle: admin.passwordNote) {
                     if admin.hasPassword { SButton(title: "Apagar", destructive: true) { admin.deletePassword(); message = "" } }
                 }
                 SRow(title: "Palavra-passe", symbol: "key") {
@@ -308,6 +308,7 @@ private struct FaceLockPane: View {
                   warning: true)
         }
         .onReceive(poll) { _ in admin.refreshStatus() }
+        .onAppear { admin.refreshPassword() }
     }
 
     private func save() {

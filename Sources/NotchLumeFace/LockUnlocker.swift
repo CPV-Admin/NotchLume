@@ -5,68 +5,108 @@ import FaceLoginCore
 import OpenDirectory
 import Security
 
-/// Palavra-passe de início de sessão, guardada no Porta-chaves do utilizador (só esta app a lê sem perguntar).
+/// Palavra-passe de início de sessão. Quem a guarda é o cofre (ver `Vault`), para não se perder quando a app é atualizada.
+/// O estado (`hasPassword`, `needsRetyping`) só se lê e muda na thread principal.
 enum LoginKeychain {
-    private static let service = "com.facenotch.login"
+    private static let name = "login"
+    /// Registo feito pela própria app: era o único até à 1.2.15 (pública: 1.1.2) e só a versão exata que o guardou
+    /// o consegue ler. Continua a servir nas compilações sem cofre.
+    private static let ownService = "com.facenotch.login"
 
-    /// Só verifica que existe (sem ler o segredo → nunca abre o pedido do porta-chaves).
-    /// Corre sem permitir qualquer pedido do porta-chaves (o porta-chaves clássico ignora
-    /// kSecUseAuthenticationUIFail; isto faz a chamada falhar com errSecInteractionNotAllowed).
-    private static func silently<T>(_ body: () -> T) -> T {
-        SecKeychainSetUserInteractionAllowed(false)
-        defer { SecKeychainSetUserInteractionAllowed(true) }
-        return body()
+    private enum State { case unknown, missing, saved }
+    private static var state = State.unknown
+
+    /// Há uma palavra-passe guardada que esta versão consegue ler.
+    static var hasPassword: Bool { state == .saved }
+    /// Não há nenhuma (diferente de ainda não se saber).
+    static var isMissing: Bool { state == .missing }
+    /// Havia uma, mas perdeu-se ao atualizar: falta escrevê-la outra vez.
+    static var needsRetyping: Bool { isMissing && Settings.shared.passwordLost }
+
+    /// Vê o que está guardado, sem bloquear a app nem mostrar pedidos do Porta-chaves.
+    static func refresh(_ done: @escaping () -> Void = {}) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let status = Vault.isAvailable ? Vault.check(name) : readOwn().status
+            // Sem resposta do cofre, ou com o Porta-chaves trancado, não se sabe: fica tudo como estava.
+            guard status != Vault.noAnswer, status != errSecInteractionNotAllowed else {
+                return DispatchQueue.main.async(execute: done)
+            }
+            let saved = status == errSecSuccess
+            // Com o cofre, o registo de uma versão anterior já não serve a ninguém: não fica esquecido no Porta-chaves.
+            // (Sem ele, pode ser o da app instalada: uma compilação de desenvolvimento não lhe toca.)
+            let stale = Vault.isAvailable && ownExists()
+            if stale { deleteOwn() }
+            DispatchQueue.main.async {
+                state = saved ? .saved : .missing
+                if saved { setLost(false) } else if stale || status != errSecItemNotFound { setLost(true) }
+                done()
+            }
+        }
     }
 
-    static var hasPassword: Bool { silently { exists() } && read() != nil }
-
-    private static func exists() -> Bool {
-        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                                kSecAttrAccount as String: NSUserName(), kSecReturnAttributes as String: true]
-        return SecItemCopyMatching(q as CFDictionary, nil) == errSecSuccess
+    private static func setLost(_ lost: Bool) {
+        if Settings.shared.passwordLost != lost { Settings.shared.passwordLost = lost }
     }
 
-    /// Lê sem nunca mostrar o pedido do porta-chaves (no ecrã bloqueado ficaria invisível e pendurado).
+    /// Lê sem nunca mostrar o pedido do Porta-chaves (no ecrã bloqueado ficaria invisível e pendurado).
     static func read() -> String? {
-        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                                kSecAttrAccount as String: NSUserName(), kSecReturnData as String: true,
-                                kSecUseAuthenticationUI as String: kSecUseAuthenticationUIFail]
-        var out: CFTypeRef?
-        let st = silently { SecItemCopyMatching(q as CFDictionary, &out) }
-        guard st == errSecSuccess, let d = out as? Data else { return nil }
-        return String(data: d, encoding: .utf8)
+        let data = Vault.isAvailable ? Vault.read(name).value : readOwn().value
+        return data.flatMap { String(data: $0, encoding: .utf8) }
     }
 
     static func save(_ password: String) -> Bool {
-        delete()
-        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                                kSecAttrAccount as String: NSUserName(), kSecValueData as String: Data(password.utf8),
-                                kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-                                kSecAttrLabel as String: "FaceNotch – desbloquear o ecrã"]
-        // Confirma logo que esta versão a consegue ler sem pedido (é o que acontece no ecrã bloqueado).
-        return SecItemAdd(q as CFDictionary, nil) == errSecSuccess && read() == password
-    }
-
-    /// Item deixado por uma versão anterior da app que esta já não consegue ler sem pedido:
-    /// apaga-o para que a palavra-passe seja guardada uma só vez, nas Definições.
-    @discardableResult
-    static func dropIfStale() -> Bool {
-        guard silently({ exists() }), read() == nil else { return false }
-        delete()
-        log.notice("Palavra-passe guardada por uma versão anterior: apagada, é preciso guardá-la de novo")
-        return true
+        let value = Data(password.utf8), label = "NotchLume – desbloquear o ecrã"
+        let ok: Bool
+        if Vault.isAvailable {
+            ok = Vault.save(name, value, label: label) == errSecSuccess
+            if ok { deleteOwn() }
+        } else {
+            deleteOwn()
+            let q = ownQuery.merging([kSecValueData as String: value, kSecAttrLabel as String: label]) { $1 }
+            ok = SecItemAdd(q as CFDictionary, nil) == errSecSuccess && readOwn().value == value
+        }
+        if ok { state = .saved; setLost(false) }
+        return ok
     }
 
     static func delete() {
-        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]
-        if silently({ SecItemDelete(q as CFDictionary) }) != errSecSuccess {
-            // Item de outra versão: a ferramenta do sistema apaga-o sem pedido.
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: "/usr/bin/security")
-            p.arguments = ["delete-generic-password", "-s", service]
-            p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
-            try? p.run(); p.waitUntilExit()
-        }
+        if Vault.isAvailable { _ = Vault.remove(name) }
+        deleteOwn()
+        state = .missing
+        setLost(false)
+    }
+
+    // MARK: Registo da própria app
+
+    private static var ownQuery: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: ownService,
+         kSecAttrAccount as String: NSUserName()]
+    }
+
+    /// Só verifica que existe (sem ler o segredo, nunca abre o pedido do Porta-chaves).
+    private static func ownExists() -> Bool {
+        let q = ownQuery.merging([kSecReturnAttributes as String: true]) { $1 }
+        return SecItemCopyMatching(q as CFDictionary, nil) == errSecSuccess
+    }
+
+    private static func readOwn() -> (value: Data?, status: OSStatus) {
+        // O Porta-chaves clássico ignora kSecUseAuthenticationUIFail: é isto que o impede de perguntar.
+        SecKeychainSetUserInteractionAllowed(false)
+        defer { SecKeychainSetUserInteractionAllowed(true) }
+        var out: CFTypeRef?
+        let q = ownQuery.merging([kSecReturnData as String: true]) { $1 }
+        let status = SecItemCopyMatching(q as CFDictionary, &out)
+        return (out as? Data, status)
+    }
+
+    private static func deleteOwn() {
+        guard ownExists(), SecItemDelete(ownQuery as CFDictionary) != errSecSuccess else { return }
+        // Registo de outra versão: a ferramenta do sistema apaga-o sem pedido.
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/security")
+        p.arguments = ["delete-generic-password", "-s", ownService]
+        p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+        try? p.run(); p.waitUntilExit()
     }
 
     /// Confirma a palavra-passe com o sistema antes de a guardar.
@@ -111,13 +151,14 @@ final class LockUnlocker {
 
     func start() {
         guard obs.isEmpty else { return }
-        LoginKeychain.dropIfStale()
+        LoginKeychain.refresh { [weak self] in self?.warnIfMissing() }
         let dnc = DistributedNotificationCenter.default()
         obs.append((dnc, dnc.addObserver(forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
             self.locked = true
             self.triedThisLock = false
             self.windowUntil = Date().addingTimeInterval(25)
+            LoginKeychain.refresh()
             self.timer?.invalidate()
             self.timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
         }))
@@ -125,12 +166,29 @@ final class LockUnlocker {
             self?.locked = false
             self?.verification?.cancel()
             LockBadge.shared.hide()
+            self?.warnIfMissing()
             self?.timer?.invalidate(); self?.timer = nil
         }))
         let wc = NSWorkspace.shared.notificationCenter
         obs.append((wc, wc.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.windowUntil = Date().addingTimeInterval(25)
         }))
+    }
+
+    private var warnings = 0
+    /// O desbloqueio está ligado mas falta a palavra-passe: avisa, em vez de falhar calado no ecrã bloqueado.
+    /// Só ao arrancar e depois do primeiro desbloqueio, para não massacrar.
+    private func warnIfMissing() {
+        guard Settings.shared.screenUnlock, ProfileStore.shared.isEnrolled, LoginKeychain.isMissing, warnings < 2 else { return }
+        warnings += 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            guard let self, !self.obs.isEmpty, !self.locked, LoginKeychain.isMissing, NotchModel.shared.phase == .idle else { return }
+            NotchModel.shared.show(.prompt(title: "Desbloquear com o rosto",
+                                           message: LoginKeychain.needsRetyping && Vault.isAvailable
+                                               ? "Escreve a palavra-passe só mais esta vez: passa a ficar guardada nas atualizações."
+                                               : "Falta guardar a palavra-passe do Mac.",
+                                           button: "Escrever"), autoCollapse: 15)
+        }
     }
 
     private func tick() {
@@ -179,7 +237,13 @@ final class LockUnlocker {
 
     /// Escreve a palavra-passe tecla a tecla e carrega em Enter (definir o valor por Acessibilidade não é aceite pelo loginwindow).
     private func typePassword() {
-        guard let pw = LoginKeychain.read() else { return }
+        guard let pw = LoginKeychain.read() else {
+            log.error("Ecrã bloqueado: a palavra-passe guardada não se conseguiu ler")
+            LoginKeychain.refresh()
+            LockBadge.shared.show(.failure, message: "Não consegui ler a palavra-passe guardada. Escreve-a tu desta vez.")
+            LockBadge.shared.hide(after: 4)
+            return
+        }
         findField(tries: 12) { [weak self] field in
             guard let self, self.locked else { return }
             guard let field else {

@@ -89,6 +89,8 @@ final class Settings: ObservableObject {
     @Published var awaySeconds: Double { didSet { d.set(awaySeconds, forKey: "awaySeconds") } }
     @Published var peekShield: Bool { didSet { d.set(peekShield, forKey: "peekShield") } }
     @Published var flashCheck: Bool { didSet { d.set(flashCheck, forKey: "flashCheck") } }
+    /// A palavra-passe do ecrã bloqueado perdeu-se numa atualização e ainda não foi escrita outra vez.
+    @Published var passwordLost: Bool { didSet { d.set(passwordLost, forKey: "passwordLost") } }
     @Published var screenUnlock: Bool { didSet { d.set(screenUnlock, forKey: "screenUnlock") } }
     @Published var notchHover: Bool { didSet { d.set(notchHover, forKey: "notchHover") } }
 
@@ -97,6 +99,7 @@ final class Settings: ObservableObject {
         awayLock = d.object(forKey: "awayLock") as? Bool ?? false
         awaySeconds = d.object(forKey: "awaySeconds") as? Double ?? 30
         peekShield = d.object(forKey: "peekShield") as? Bool ?? false
+        passwordLost = d.bool(forKey: "passwordLost")
         flashCheck = d.object(forKey: "flashCheck") as? Bool ?? false
         screenUnlock = d.object(forKey: "screenUnlock") as? Bool ?? false
         notchHover = d.object(forKey: "notchHover") as? Bool ?? false

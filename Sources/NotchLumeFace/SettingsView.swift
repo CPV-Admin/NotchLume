@@ -322,13 +322,13 @@ struct LockPane: View {
             Card {
                 Label("2. A tua palavra-passe do Mac", systemImage: hasPassword ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(hasPassword ? .green : .primary).font(.headline)
-                Text("Fica guardada no teu Porta-chaves, neste Mac. Muda-a aqui se mudares a palavra-passe do Mac.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text(FaceAdmin.shared.passwordNote)
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     SecureField(hasPassword ? "Guardada — escreve para mudar" : "Palavra-passe", text: $password)
                         .textFieldStyle(.roundedBorder).frame(maxWidth: 260).onSubmit(save)
                     Button("Guardar", action: save).disabled(password.isEmpty)
-                    if hasPassword { Button("Apagar", role: .destructive) { LoginKeychain.delete(); hasPassword = false } }
+                    if hasPassword { Button("Apagar", role: .destructive) { FaceAdmin.shared.deletePassword(); hasPassword = false } }
                 }
                 if !message.isEmpty { Text(message).font(.caption).foregroundStyle(.secondary) }
             }
@@ -336,6 +336,7 @@ struct LockPane: View {
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .onReceive(poll) { _ in axOK = LockUnlocker.accessibilityOK }
+        .onAppear { LoginKeychain.refresh { hasPassword = LoginKeychain.hasPassword } }
     }
 
     private func save() {
@@ -379,7 +380,7 @@ struct GeneralPane: View {
     }
 
     private func remove() {
-        LoginKeychain.delete()
+        FaceAdmin.shared.deletePassword()
         ProfileStore.shared.reset()
         if let script = Bundle.main.path(forResource: "rosto-remover", ofType: "sh") {
             _ = try? AdminRunner.run(script, [])

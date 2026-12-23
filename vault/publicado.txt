@@ -1,0 +1,3 @@
+# Cofres já publicados: <SHA-1 do certificado> <cdhash do cofre>. Só muda se toda a gente tiver mesmo de voltar a
+# escrever a palavra-passe (ver vault/vault.c e scripts/build-vault.sh).
+810489d9dc6dc07362f30277d277db7febc0b697 046f60e4036931b684713cf7e0bcfa0cd584b1ab

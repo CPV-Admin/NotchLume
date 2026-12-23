@@ -45,7 +45,16 @@ fi
 IDENTITY="${IDENTITY:--}"
 echo "▸ A assinar ($([[ "$IDENTITY" == "-" ]] && echo ad-hoc || echo "identidade $IDENTITY"))…"
 codesign --force --sign "$IDENTITY" "$APP/Contents/Frameworks/libNotchLumeMediaBridge.dylib"
-codesign --force --sign "$IDENTITY" --entitlements Resources/NotchLume.entitlements "$APP"
+OPTIONS=()
+if [[ "$IDENTITY" != "-" ]]; then
+  # O cofre da palavra-passe: sempre o mesmo ficheiro, para ela não se perder nas atualizações.
+  ./scripts/build-vault.sh "$IDENTITY" "$APP/Contents/XPCServices/app.notchlume.vault.xpc"
+  # NLVault é o que o cofre exige à app. Anda sempre com estas opções, que impedem outros programas de
+  # meterem código dentro dela (e assim pedirem a palavra-passe em nome dela).
+  plutil -insert NLVault -bool YES "$APP/Contents/Info.plist"
+  OPTIONS=(--options library,restrict)
+fi
+codesign --force --sign "$IDENTITY" ${OPTIONS[@]+"${OPTIONS[@]}"} --entitlements Resources/NotchLume.entitlements "$APP"
 codesign --verify --deep --strict "$APP"
 
 echo "▸ A criar o zip…"
