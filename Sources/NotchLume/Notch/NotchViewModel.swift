@@ -148,8 +148,8 @@ final class NotchViewModel: ObservableObject {
     var liveActivity: LiveActivity {
         // A gravar: ponto vermelho e tempo, acima de tudo.
         if services.recorder.isRecording { return .recording }
-        // Rosto: verificação, ✓ / ✗ no notch. Um aviso com botão vê-se em todos os monitores.
-        if isPrimary || services.face.isPrompting, settings.moduleFace, services.face.phase != .idle { return .face }
+        // Rosto: verificação, ✓ / ✗ e avisos, sempre no ecrã do Mac e nunca nos outros monitores.
+        if isPrimary, settings.moduleFace, services.face.phase != .idle { return .face }
         // Olá ao desbloquear e avisos das encomendas.
         if services.toasts.current != nil { return .toast }
         // Partilha com o telemóvel: pedidos, progresso e resultado.

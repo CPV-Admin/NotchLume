@@ -1,10 +1,10 @@
 import AppKit
 
-/// "Luz virtual": cobre todos os ecrãs com uma cor clara e forte para iluminar o rosto no escuro.
+/// "Luz virtual": cobre o ecrã do Mac com uma cor clara e forte para iluminar o rosto no escuro.
 /// Fica atrás da janela de autenticação (nível imediatamente abaixo do indicado).
 public final class ScreenLight {
-    private var windows: [NSWindow] = []
-    public private(set) var isOn = false
+    private var window: NSWindow?
+    public var isOn: Bool { window != nil }
 
     public init() {}
 
@@ -32,44 +32,40 @@ public final class ScreenLight {
     /// Muda a cor (ligando a luz se for preciso) — usado no flash de cores.
     public func show(nsColor: NSColor, belowLevel: NSWindow.Level, belowWindow: NSWindow? = nil) {
         if isOn {
-            windows.forEach { $0.backgroundColor = nsColor }
+            window?.backgroundColor = nsColor
         } else {
             turnOn(nsColor: nsColor, belowLevel: belowLevel, belowWindow: belowWindow, animated: false)
         }
     }
 
     public func turnOn(nsColor: NSColor, belowLevel: NSWindow.Level, belowWindow: NSWindow? = nil, animated: Bool = true) {
-        guard !isOn else { return }
-        isOn = true
-        for screen in NSScreen.screens {
-            let w = NSWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false, screen: screen)
-            w.setFrame(screen.frame, display: false)
-            w.backgroundColor = nsColor
-            w.isOpaque = true
-            w.hasShadow = false
-            w.ignoresMouseEvents = true
-            w.isReleasedWhenClosed = false
-            w.canBecomeVisibleWithoutLogin = true
-            w.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
-            w.level = NSWindow.Level(rawValue: belowLevel.rawValue - 1)
-            w.alphaValue = animated ? 0 : 1
-            if let top = belowWindow {
-                w.order(.below, relativeTo: top.windowNumber)
-            } else {
-                w.orderFrontRegardless()
-            }
-            NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.25
-                w.animator().alphaValue = 1
-            }
-            windows.append(w)
+        guard !isOn, let screen = MacScreen.current else { return }
+        let w = NSWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false, screen: screen)
+        w.setFrame(screen.frame, display: false)
+        w.backgroundColor = nsColor
+        w.isOpaque = true
+        w.hasShadow = false
+        w.ignoresMouseEvents = true
+        w.isReleasedWhenClosed = false
+        w.canBecomeVisibleWithoutLogin = true
+        w.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        w.level = NSWindow.Level(rawValue: belowLevel.rawValue - 1)
+        w.alphaValue = animated ? 0 : 1
+        if let top = belowWindow {
+            w.order(.below, relativeTo: top.windowNumber)
+        } else {
+            w.orderFrontRegardless()
         }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.25
+            w.animator().alphaValue = 1
+        }
+        window = w
     }
 
     public func turnOff() {
-        guard isOn else { return }
-        isOn = false
-        windows.forEach { $0.orderOut(nil); $0.close() }
-        windows.removeAll()
+        window?.orderOut(nil)
+        window?.close()
+        window = nil
     }
 }

@@ -195,7 +195,7 @@ final class LockUnlocker {
         guard locked, ready, !triedThisLock, !attempting, !engine.busy, Date() >= nextTry else { return }
         // Só procura quando alguém mexe (rato/teclado/trackpad) ou logo a seguir a bloquear/acordar
         if AwayGuard.idleSeconds < 3 { windowUntil = max(windowUntil, Date().addingTimeInterval(15)) }
-        guard Date() < windowUntil else { return }
+        guard Date() < windowUntil, MacScreen.current != nil else { return }   // tampa fechada: não há câmara
         attempting = true
         LockBadge.shared.show(.scanning)
         challenge { [weak self] ok, why in

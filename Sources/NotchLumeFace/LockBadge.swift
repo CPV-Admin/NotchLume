@@ -1,4 +1,5 @@
 import AppKit
+import FaceLoginCore
 import SwiftUI
 
 /// Põe uma janela numa "space" do SkyLight com nível absoluto alto, que fica visível por cima do ecrã de bloqueio
@@ -38,22 +39,24 @@ enum SkyLight {
 }
 
 /// Visor do rosto no ecrã bloqueado: o mesmo "notch" do teste (asas com ✓ / ✗, círculo da câmara e
-/// instruções por baixo), numa janela por cima do ecrã de bloqueio.
+/// instruções por baixo), numa janela por cima do ecrã de bloqueio. Só no ecrã do Mac, junto à câmara.
 final class LockBadge {
     enum State { case scanning, success, failure }
     static let shared = LockBadge()
     private var window: NSWindow?
+    private var content: NSHostingView<LockBadgeView>?
+    private var geometry: LockNotchGeometry?
     private let model = LockBadgeModel()
 
     func show(_ s: State, message: String? = nil) {
         DispatchQueue.main.async { [self] in
+            guard let g = LockNotchGeometry.current() else { return }
             model.state = s
             model.message = message
-            if window == nil { makeWindow() }
-            guard let window else { return }
+            place(g)
             model.visible = true
-            window.alphaValue = 1
-            window.orderFrontRegardless()
+            window?.alphaValue = 1
+            window?.orderFrontRegardless()
         }
     }
 
@@ -68,12 +71,19 @@ final class LockBadge {
         }
     }
 
-    private func makeWindow() {
-        let g = LockNotchGeometry.current()
-        let size = g.windowSize
-        let f = g.screen.frame
-        let w = NSWindow(contentRect: CGRect(x: f.midX - size.width / 2, y: f.maxY - size.height, width: size.width, height: size.height),
-                         styleMask: [.borderless], backing: .buffered, defer: false, screen: g.screen)
+    /// Põe o visor no topo do ecrã do Mac. Vê-se de cada vez: ligar ou desligar um monitor muda-o de sítio.
+    private func place(_ g: LockNotchGeometry) {
+        guard g != geometry else { return }
+        geometry = g
+        let view = LockBadgeView(model: model, geometry: g)
+        if let window, let content {
+            content.rootView = view
+            window.setFrame(g.windowFrame, display: true)
+            return
+        }
+        // Sem `screen:`: com ele, a posição contava a partir desse ecrã e o visor ia parar fora de todos.
+        let w = NSWindow(contentRect: g.windowFrame, styleMask: [.borderless], backing: .buffered, defer: false)
+        w.setFrame(g.windowFrame, display: false)
         w.isOpaque = false
         w.backgroundColor = .clear
         w.hasShadow = false
@@ -82,10 +92,12 @@ final class LockBadge {
         w.level = .screenSaver
         w.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         w.canBecomeVisibleWithoutLogin = true
-        w.contentView = NSHostingView(rootView: LockBadgeView(model: model, geometry: g))
+        let host = NSHostingView(rootView: view)
+        w.contentView = host
         w.orderFrontRegardless()
         _ = SkyLight.delegate(w)
         window = w
+        content = host
     }
 }
 
@@ -96,25 +108,30 @@ final class LockBadgeModel: ObservableObject {
 }
 
 /// Medidas do notch (ou da "ilha" num Mac sem notch), iguais às do painel do NotchLume.
-struct LockNotchGeometry {
-    var screen: NSScreen
+struct LockNotchGeometry: Equatable {
+    var screenFrame: CGRect
     var notchWidth: CGFloat
     var notchHeight: CGFloat
     var hasNotch: Bool
 
-    static func current() -> LockNotchGeometry {
-        let screen = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main ?? NSScreen.screens[0]
+    /// `nil` com a tampa fechada: não há câmara, nem onde mostrar o rosto.
+    static func current() -> LockNotchGeometry? {
+        guard let screen = MacScreen.current else { return nil }
         let top = screen.safeAreaInsets.top
         if top > 0, let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea {
-            return LockNotchGeometry(screen: screen, notchWidth: screen.frame.width - l.width - r.width, notchHeight: top, hasNotch: true)
+            return LockNotchGeometry(screenFrame: screen.frame, notchWidth: screen.frame.width - l.width - r.width, notchHeight: top, hasNotch: true)
         }
-        return LockNotchGeometry(screen: screen, notchWidth: 190, notchHeight: 28, hasNotch: false)
+        return LockNotchGeometry(screenFrame: screen.frame, notchWidth: 190, notchHeight: 28, hasNotch: false)
     }
 
     var wing: CGFloat { notchHeight + (hasNotch ? 10 : 6) + 130 }
     var width: CGFloat { notchWidth + 12 + 2 * wing }
     static let dropdown: CGFloat = 96
     var windowSize: CGSize { CGSize(width: width, height: notchHeight + Self.dropdown + 20) }
+    var windowFrame: CGRect {
+        CGRect(x: screenFrame.midX - windowSize.width / 2, y: screenFrame.maxY - windowSize.height,
+               width: windowSize.width, height: windowSize.height)
+    }
 }
 
 /// Forma do notch: cantos de cima a curvar para fora, cantos de baixo arredondados.

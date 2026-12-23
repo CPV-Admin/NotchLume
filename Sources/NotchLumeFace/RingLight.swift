@@ -1,55 +1,52 @@
 import AppKit
 import CoreGraphics
+import FaceLoginCore
 
-/// "Ring light": um aro branco largo à volta do ecrã para iluminar o rosto no escuro,
-/// com o brilho do ecrã no máximo enquanto está aceso (repõe o brilho no fim).
+/// "Ring light": um aro branco largo à volta do ecrã do Mac para iluminar o rosto no escuro,
+/// com o brilho no máximo enquanto está aceso (repõe o brilho no fim). Os outros monitores ficam como estão.
 final class RingLight {
-    private var windows: [NSWindow] = []
+    private var window: NSWindow?
     private var savedBrightness: [CGDirectDisplayID: Float] = [:]
-    var isOn: Bool { !windows.isEmpty }
+    var isOn: Bool { window != nil }
 
     func turnOn(belowLevel level: NSWindow.Level, belowWindow: NSWindow? = nil) {
-        guard !isOn else { return }
-        for screen in NSScreen.screens {
-            let w = NSWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false, screen: screen)
-            w.setFrame(screen.frame, display: false)
-            w.isOpaque = false
-            w.backgroundColor = .clear
-            w.hasShadow = false
-            w.ignoresMouseEvents = true
-            w.isReleasedWhenClosed = false
-            w.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
-            w.level = NSWindow.Level(rawValue: level.rawValue - 1)
-            w.contentView = RingView(frame: NSRect(origin: .zero, size: screen.frame.size))
-            w.alphaValue = 0
-            // Ecrã bloqueado (nível do visor): janelas normais ficam escondidas atrás do loginwindow,
-            // por isso vai para a space do SkyLight, como o visor.
-            let overLock = level.rawValue >= NSWindow.Level.screenSaver.rawValue
-            if overLock { w.canBecomeVisibleWithoutLogin = true }
-            if let top = belowWindow { w.order(.below, relativeTo: top.windowNumber) } else { w.orderFrontRegardless() }
-            if overLock { _ = SkyLight.delegate(w) }
-            NSAnimationContext.runAnimationGroup { $0.duration = 0.3; w.animator().alphaValue = 1 }
-            windows.append(w)
-        }
-        Brightness.maxAll(saving: &savedBrightness)
+        guard !isOn, let screen = MacScreen.current else { return }
+        let w = NSWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false, screen: screen)
+        w.setFrame(screen.frame, display: false)
+        w.isOpaque = false
+        w.backgroundColor = .clear
+        w.hasShadow = false
+        w.ignoresMouseEvents = true
+        w.isReleasedWhenClosed = false
+        w.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        w.level = NSWindow.Level(rawValue: level.rawValue - 1)
+        w.contentView = RingView(frame: NSRect(origin: .zero, size: screen.frame.size))
+        w.alphaValue = 0
+        // Ecrã bloqueado (nível do visor): janelas normais ficam escondidas atrás do loginwindow,
+        // por isso vai para a space do SkyLight, como o visor.
+        let overLock = level.rawValue >= NSWindow.Level.screenSaver.rawValue
+        if overLock { w.canBecomeVisibleWithoutLogin = true }
+        if let top = belowWindow { w.order(.below, relativeTo: top.windowNumber) } else { w.orderFrontRegardless() }
+        if overLock { _ = SkyLight.delegate(w) }
+        NSAnimationContext.runAnimationGroup { $0.duration = 0.3; w.animator().alphaValue = 1 }
+        window = w
+        Brightness.raise(saving: &savedBrightness)
+    }
+
+    private func closeRing() {
+        window?.orderOut(nil)
+        window?.close()
+        window = nil
     }
 
     /// Tira o aro mas mantém o brilho no máximo (durante o flash de cores o aro branco diluiria as cores).
     func hideRing() {
-        windows.forEach { $0.orderOut(nil); $0.close() }
-        windows.removeAll()
-        if savedBrightness.isEmpty { Brightness.maxAll(saving: &savedBrightness) }
+        closeRing()
+        if savedBrightness.isEmpty { Brightness.raise(saving: &savedBrightness) }
     }
 
     func turnOff() {
-        if windows.isEmpty, !savedBrightness.isEmpty {
-            Brightness.restore(savedBrightness)
-            savedBrightness.removeAll()
-            return
-        }
-        guard isOn else { return }
-        windows.forEach { $0.orderOut(nil); $0.close() }
-        windows.removeAll()
+        closeRing()
         Brightness.restore(savedBrightness)
         savedBrightness.removeAll()
     }
@@ -68,7 +65,7 @@ final class RingView: NSView {
     }
 }
 
-/// Brilho do ecrã integrado (DisplayServices, sem permissões especiais).
+/// Brilho do ecrã do Mac (DisplayServices, sem permissões especiais).
 enum Brightness {
     private typealias Get = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float>) -> Int32
     private typealias Set = @convention(c) (CGDirectDisplayID, Float) -> Int32
@@ -81,10 +78,10 @@ enum Brightness {
         var ids = [CGDirectDisplayID](repeating: 0, count: 8)
         var n: UInt32 = 0
         CGGetActiveDisplayList(8, &ids, &n)
-        return Array(ids.prefix(Int(n)))
+        return ids.prefix(Int(n)).filter { CGDisplayIsBuiltin($0) != 0 }
     }
 
-    static func maxAll(saving saved: inout [CGDirectDisplayID: Float]) {
+    static func raise(saving saved: inout [CGDirectDisplayID: Float]) {
         guard let get, let set else { return }
         for d in displays {
             var v: Float = 0

@@ -35,11 +35,6 @@ public final class FaceModule: ObservableObject {
         case .idle, .notice: return false
         }
     }
-    /// Falta fazer alguma coisa nas definições: vê-se nos notches de todos os monitores.
-    public var isPrompting: Bool {
-        if case .prompt = phase { return true }
-        return false
-    }
     @Published public private(set) var previewSession: AVCaptureSession?
     @Published public private(set) var isEnrolled = false
     public private(set) var isRunning = false
