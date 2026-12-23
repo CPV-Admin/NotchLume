@@ -54,6 +54,8 @@ if [[ "$IDENTITY" != "-" ]]; then
   plutil -insert NLVault -bool YES "$APP/Contents/Info.plist"
   OPTIONS=(--options library,restrict)
 fi
+# O .pkg instala tudo em nome do root: o que não for legível por todos, a app não consegue abrir.
+chmod -R a+rX "$APP"
 codesign --force --sign "$IDENTITY" ${OPTIONS[@]+"${OPTIONS[@]}"} --entitlements Resources/NotchLume.entitlements "$APP"
 codesign --verify --deep --strict "$APP"
 

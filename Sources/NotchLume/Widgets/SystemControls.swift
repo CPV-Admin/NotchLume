@@ -80,6 +80,8 @@ final class DoNotDisturb: ObservableObject {
     @Published private(set) var busy = false
     private var timer: Timer?
     private var statusAuthorized = false
+    /// O nome tal como a app Atalhos o devolve: os acentos podem vir codificados de outra maneira.
+    private var installedName = DoNotDisturb.shortcutName
 
     init() {
         isOn = UserDefaults.standard.bool(forKey: "notchlume.dndOn")
@@ -116,15 +118,27 @@ final class DoNotDisturb: ObservableObject {
     func checkShortcut() {
         Task.detached {
             let out = Self.run(["list"]) ?? ""
-            let found = out.split(separator: "\n").contains { $0 == Self.shortcutName }
-            await MainActor.run { self.shortcutInstalled = found }
+            let found = out.split(separator: "\n").first { $0 == Self.shortcutName }.map(String.init)
+            await MainActor.run {
+                if let found { self.installedName = found }
+                self.shortcutInstalled = found != nil
+            }
         }
     }
 
     /// Abre o Atalho no app Atalhos para o adicionares (só é preciso uma vez).
     func installShortcut() {
-        guard let url = Bundle.main.url(forResource: "NaoIncomodar", withExtension: "shortcut") else { return }
-        NSWorkspace.shared.open(url)
+        guard let source = Bundle.main.url(forResource: "NaoIncomodar", withExtension: "shortcut") else { return }
+        // O atalho não traz nome e fica com o do ficheiro: abre-se uma cópia com o nome que a app procura.
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("\(Self.shortcutName).shortcut")
+        do {
+            try? FileManager.default.removeItem(at: copy)
+            try FileManager.default.copyItem(at: source, to: copy)
+        } catch {
+            notchLog("não incomodar: não consegui preparar o atalho (\(error.localizedDescription))")
+            return
+        }
+        NSWorkspace.shared.open(copy)
         // Volta a verificar durante um minuto.
         for delay in stride(from: 3.0, through: 60, by: 3) {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
@@ -137,9 +151,9 @@ final class DoNotDisturb: ObservableObject {
         guard shortcutInstalled else { installShortcut(); return }
         guard !busy else { return }
         busy = true
-        let target = !isOn
+        let target = !isOn, name = installedName
         Task.detached {
-            let ok = Self.run(["run", Self.shortcutName]) != nil
+            let ok = Self.run(["run", name]) != nil
             await MainActor.run {
                 self.busy = false
                 if ok { self.setOn(target) }
