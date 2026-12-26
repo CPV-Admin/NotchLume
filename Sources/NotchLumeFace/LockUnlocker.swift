@@ -256,7 +256,8 @@ final class LockUnlocker {
             AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue)
             AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, "" as CFString)
             Self.typeKeys(pw)
-            log.info("Ecrã bloqueado: campo=\(Self.length(field), privacy: .public) esperado=\(pw.count, privacy: .public)")
+            // Só se bate certo: o número de caracteres não pode ir para o registo do sistema.
+            log.info("Ecrã bloqueado: campo \(Self.length(field) == pw.count ? "preenchido" : "incompleto", privacy: .public)")
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
                 guard let self, self.locked else { return }
                 Self.pressReturn()

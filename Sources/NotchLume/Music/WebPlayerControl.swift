@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// Controla o YouTube Music (app web do Brave/Chrome/Edge) carregando nos botões da própria página.
 ///
@@ -35,10 +35,6 @@ enum WebPlayerControl {
         return nil
     }
 
-    private static func appleScriptString(_ s: String) -> String {
-        s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-    }
-
     /// JavaScript para um separador normal: mexe no vídeo/áudio da página.
     private static func tabJS(_ command: MediaCommand) -> String {
         let media = "var m=[...document.querySelectorAll('video,audio')].find(x=>x.currentSrc&&x.readyState>0);"
@@ -51,39 +47,91 @@ enum WebPlayerControl {
         }
     }
 
+    /// Envia o comando à página. `done(true)` se a página o recebeu.
     static func send(_ command: MediaCommand, to target: Target, done: @escaping @MainActor (Bool, String) -> Void) {
-        switch target {
-        case .youTubeMusic(let browser): send(command, browser: browser, done: done)
-        case .tab(let browser, let title):
-            let js = appleScriptString(tabJS(command))
-            // Procura o separador pelo título da faixa (o YouTube põe "Título - YouTube"); se não houver,
-            // tenta os separadores com vídeo/áudio. O YouTube Music nunca é tocado aqui.
-            let key = appleScriptString(String(title.prefix(40)))
-            let source = """
-            tell application "\(browser)"
-                if "\(key)" is not "" then
-                    repeat with w in windows
-                        repeat with t in tabs of w
-                            if URL of t does not contain "music.youtube.com" and title of t contains "\(key)" then
-                                return (execute t javascript "\(js)")
-                            end if
-                        end repeat
-                    end repeat
-                end if
-                repeat with w in windows
-                    repeat with t in tabs of w
-                        if URL of t does not contain "music.youtube.com" then
-                            set r to (execute t javascript "\(js)")
-                            if r is "ok" then return r
-                        end if
-                    end repeat
-                end repeat
-                return "sem separador"
-            end tell
-            """
-            run(source, done: done)
+        queue.async {
+            var ok = false, message = "sem separador"
+            do {
+                switch target {
+                case .youTubeMusic(let browser):
+                    if let r = try runInYouTubeMusic(browser, musicJS(command)) { message = r }
+                case .tab(let browser, let title):
+                    if let r = try runInTab(browser, title: title, tabJS(command)) { message = r }
+                }
+                ok = message == "ok"
+            } catch { message = error.localizedDescription }
+            DispatchQueue.main.async { MainActor.assumeIsolated { done(ok, message) } }
         }
     }
+
+    private static func runInYouTubeMusic(_ browser: String, _ js: String) throws -> String? {
+        for page in try pages(browser) where page.url.contains("music.youtube.com") { return try page.run(js) }
+        return nil
+    }
+
+    /// Procura o separador pelo título da faixa (o YouTube põe "Título - YouTube"); se não houver,
+    /// tenta os separadores com vídeo/áudio. O YouTube Music nunca é tocado aqui.
+    private static func runInTab(_ browser: String, title: String, _ js: String) throws -> String? {
+        let others = try pages(browser).filter { !$0.url.contains("music.youtube.com") }
+        let key = String(title.prefix(40))
+        if !key.isEmpty, let page = others.first(where: { $0.title.localizedCaseInsensitiveContains(key) }) { return try page.run(js) }
+        for page in others where (try? page.run(js)) == "ok" { return "ok" }
+        return nil
+    }
+
+    private static func pages(_ browser: String) throws -> [BrowserPage] {
+        guard let bundle = browsers.first(where: { $0.app == browser })?.prefix else { return [] }
+        return try BrowserPage.all(bundleID: bundle)
+    }
+
+    // MARK: Próximas músicas
+
+    struct Queue: Decodable, Equatable, Sendable {
+        struct Item: Decodable, Equatable, Sendable { var title: String; var artist: String; var time: String }
+        /// Título da faixa que a página tem como atual.
+        var current: String
+        var next: [Item]
+        /// Quantas faltam ao todo (`next` só traz as primeiras).
+        var remaining: Int
+    }
+
+    enum QueueResult: Equatable, Sendable { case ok(Queue), noPage, failed(String) }
+
+    /// A fila que o YouTube Music tem, já pela ordem em que vai tocar (com o aleatório incluído).
+    static func upNext(browser: String) async -> QueueResult {
+        await withCheckedContinuation { cont in
+            queue.async {
+                do {
+                    guard let out = try runInYouTubeMusic(browser, queueJS) else { return cont.resume(returning: .noPage) }
+                    guard let q = try? JSONDecoder().decode(Queue.self, from: Data(out.utf8)) else { return cont.resume(returning: .failed("")) }
+                    cont.resume(returning: .ok(q))
+                } catch {
+                    notchLog("fila: \(error.localizedDescription)")
+                    cont.resume(returning: .failed(error.localizedDescription))
+                }
+            }
+        }
+    }
+
+    /// Cada linha da fila pode trazer duas versões da mesma faixa (música e vídeo): conta uma só vez,
+    /// com a versão que estiver à vista.
+    private static let queueJS = #"""
+(function(){
+var q=document.querySelector('ytmusic-player-queue');if(!q)return JSON.stringify({current:'',next:[],remaining:0});
+var rows=[],seen=new Map();
+q.querySelectorAll('ytmusic-player-queue-item').forEach(function(e){
+var r=e.closest('ytmusic-playlist-panel-video-wrapper-renderer')||e;
+if(!seen.has(r)){seen.set(r,[]);rows.push(seen.get(r));}seen.get(r).push(e);});
+function sel(l){return l.find(function(e){return e.hasAttribute('selected')});}
+function txt(e,s){var x=e.querySelector(s);return x?x.textContent.replace(/\s+/g,' ').trim():'';}
+function pick(l){return sel(l)||l.find(function(e){return getComputedStyle(e.parentElement).display!=='none'})||l[0];}
+function item(l){var e=pick(l);return{title:txt(e,'.song-title'),artist:txt(e,'.byline'),time:txt(e,'.duration')};}
+var at=rows.findIndex(function(l){return !!sel(l)});
+if(at<0)return JSON.stringify({current:'',next:[],remaining:0});
+var rest=rows.slice(at+1);
+return JSON.stringify({current:item(rows[at]).title,next:rest.slice(0,30).map(item),remaining:rest.length});
+})()
+"""#
 
     /// Letra que o próprio YouTube Music mostra para a faixa aberta (pedida pela sessão da página).
     /// Devolve o título da faixa na página e o texto, para confirmar que é a música certa.
@@ -92,26 +140,12 @@ enum WebPlayerControl {
             (try? JSONSerialization.data(withJSONObject: [v], options: []))
                 .flatMap { String(data: $0, encoding: .utf8) }.map { String($0.dropFirst().dropLast()) } ?? "\"\""
         }
-        let js = appleScriptString(lyricsJS
+        let js = lyricsJS
             .replacingOccurrences(of: "__TITLE__", with: quoted(title))
-            .replacingOccurrences(of: "__ARTIST__", with: quoted(artist.components(separatedBy: CharacterSet(charactersIn: ",&")).first?.trimmingCharacters(in: .whitespaces) ?? artist)))
-        let source = """
-        tell application "\(browser)"
-            repeat with w in windows
-                repeat with t in tabs of w
-                    if URL of t contains "music.youtube.com" then
-                        return (execute t javascript "\(js)")
-                    end if
-                end repeat
-            end repeat
-            return "{}"
-        end tell
-        """
+            .replacingOccurrences(of: "__ARTIST__", with: quoted(artist.components(separatedBy: CharacterSet(charactersIn: ",&")).first?.trimmingCharacters(in: .whitespaces) ?? artist))
         return await withCheckedContinuation { cont in
             queue.async {
-                var error: NSDictionary?
-                let out = NSAppleScript(source: source)?.executeAndReturnError(&error).stringValue ?? ""
-                guard error == nil, let data = out.data(using: .utf8),
+                guard let out = try? runInYouTubeMusic(browser, js), let data = out.data(using: .utf8),
                       let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
                       let text = o["lyrics"] as? String, !text.isEmpty else { return cont.resume(returning: nil) }
                 cont.resume(returning: ((o["title"] as? String) ?? "", text))
@@ -142,41 +176,14 @@ var pt=document.querySelector('ytmusic-player-bar .title');return JSON.stringify
 }catch(e){return JSON.stringify({e:String(e)})}})()
 """#
 
-    private static func run(_ source: String, done: @escaping @MainActor (Bool, String) -> Void) {
-        queue.async {
-            var error: NSDictionary?
-            let result = NSAppleScript(source: source)?.executeAndReturnError(&error)
-            let text = result?.stringValue ?? ""
-            let message = error.map { ($0[NSAppleScript.errorMessage] as? String) ?? "erro \($0[NSAppleScript.errorNumber] ?? "")" } ?? text
-            let ok = error == nil && text == "ok"
-            DispatchQueue.main.async { MainActor.assumeIsolated { done(ok, message) } }
-        }
-    }
-
-    /// Envia o comando à página. `done(true)` se a página o recebeu.
-    private static func send(_ command: MediaCommand, browser: String, done: @escaping @MainActor (Bool, String) -> Void) {
-        let js: String
+    private static func musicJS(_ command: MediaCommand) -> String {
         switch command {
-        case .togglePlayPause: js = "var b=document.querySelector('#play-pause-button');if(b){b.click();'ok'}else{'sem botão'}"
-        case .next: js = "var b=document.querySelector('ytmusic-player-bar .next-button');if(b){b.click();'ok'}else{'sem botão'}"
-        case .previous: js = "var b=document.querySelector('ytmusic-player-bar .previous-button');if(b){b.click();'ok'}else{'sem botão'}"
-        case .seek(let s): js = String(format: "var v=document.querySelector('video');if(v){v.currentTime=%.2f;'ok'}else{'sem vídeo'}", s)
-        case .shuffle: js = "var b=document.querySelector('ytmusic-player-bar .shuffle');if(b){b.click();'ok'}else{'sem botão'}"
-        case .repeatMode: js = "var b=document.querySelector('ytmusic-player-bar .repeat');if(b){b.click();'ok'}else{'sem botão'}"
+        case .togglePlayPause: return "var b=document.querySelector('#play-pause-button');if(b){b.click();'ok'}else{'sem botão'}"
+        case .next: return "var b=document.querySelector('ytmusic-player-bar .next-button');if(b){b.click();'ok'}else{'sem botão'}"
+        case .previous: return "var b=document.querySelector('ytmusic-player-bar .previous-button');if(b){b.click();'ok'}else{'sem botão'}"
+        case .seek(let s): return String(format: "var v=document.querySelector('video');if(v){v.currentTime=%.2f;'ok'}else{'sem vídeo'}", s)
+        case .shuffle: return "var b=document.querySelector('ytmusic-player-bar .shuffle');if(b){b.click();'ok'}else{'sem botão'}"
+        case .repeatMode: return "var b=document.querySelector('ytmusic-player-bar .repeat');if(b){b.click();'ok'}else{'sem botão'}"
         }
-        let escaped = js.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-        let source = """
-        tell application "\(browser)"
-            repeat with w in windows
-                repeat with t in tabs of w
-                    if URL of t contains "music.youtube.com" then
-                        return (execute t javascript "\(escaped)")
-                    end if
-                end repeat
-            end repeat
-            return "sem separador"
-        end tell
-        """
-        run(source, done: done)
     }
 }

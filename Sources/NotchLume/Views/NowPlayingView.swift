@@ -13,11 +13,7 @@ struct NowPlayingView: View {
                     // Em cima: capa + título à esquerda, letra à direita.
                     HStack(spacing: 14) {
                         // Capa ao centro, título e artista por baixo.
-                        VStack(spacing: 8) {
-                            artworkStack(snap, size: 84)
-                            titleBlock(snap)
-                        }
-                        .frame(maxWidth: .infinity)
+                        coverOrQueue(snap)
                         if settings.moduleLyrics {
                             Rectangle().fill(Color.white.opacity(0.08)).frame(width: 1)
                                 .padding(.vertical, 4)
@@ -69,6 +65,35 @@ struct NowPlayingView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+
+    /// A capa ou, com o botão do canto, as próximas músicas (só o YouTube Music diz a fila).
+    private func coverOrQueue(_ snap: NowPlayingSnapshot) -> some View {
+        var browser: String?
+        if case .youTubeMusic(let b)? = WebPlayerControl.target(for: snap) { browser = b }
+        return ZStack {
+            if showQueue, let browser {
+                UpNextView(snap: snap, browser: browser)
+                    .transition(.opacity.combined(with: .scale(scale: 0.95)))
+            } else {
+                VStack(spacing: 8) {
+                    artworkStack(snap, size: 84)
+                    titleBlock(snap)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .transition(.opacity.combined(with: .scale(scale: 0.95)))
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if browser != nil {
+                GlyphButton(symbol: showQueue ? "xmark" : "list.bullet", size: showQueue ? 10 : 12,
+                            help: showQueue ? "Voltar à capa" : "Próximas músicas") {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { showQueue.toggle() }
+                }
+            }
+        }
+    }
+
+    @State private var showQueue = false
 
     private func titleBlock(_ snap: NowPlayingSnapshot) -> some View {
         VStack(spacing: 3) {
