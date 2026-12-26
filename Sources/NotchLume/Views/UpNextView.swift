@@ -5,6 +5,9 @@ struct UpNextView: View {
     let snap: NowPlayingSnapshot
     let browser: String
     @EnvironmentObject private var vm: NotchViewModel
+    /// Linha em que carregaste, até a música mudar.
+    @State private var starting: Int?
+    @State private var hovered: Int?
     @State private var result: WebPlayerControl.QueueResult?
 
     var body: some View {
@@ -32,11 +35,19 @@ struct UpNextView: View {
         case nil: message("A ler a fila…")
         case .ok(let q)? where !q.next.isEmpty:
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 5) {
-                    ForEach(Array(q.next.enumerated()), id: \.offset) { i, item in row(i, item) }
+                VStack(spacing: 1) {
+                    ForEach(Array(q.next.enumerated()), id: \.offset) { i, item in
+                        Button { play(item, at: i) } label: { row(i, item) }
+                            .buttonStyle(PressableStyle())
+                            .disabled(starting != nil)
+                            .onHover { h in if h { hovered = i } else if hovered == i { hovered = nil } }
+                            .help("Tocar \(item.title) — \(item.artist)")
+                    }
                 }
                 .padding(.bottom, 10)
             }
+            // Fila nova: volta ao princípio.
+            .id(q.current)
             .mask(LinearGradient(stops: [.init(color: .black, location: 0.85), .init(color: .clear, location: 1)],
                                  startPoint: .top, endPoint: .bottom))
         case .ok?: message("Não há mais músicas na fila")
@@ -50,10 +61,18 @@ struct UpNextView: View {
 
     private func row(_ i: Int, _ item: WebPlayerControl.Queue.Item) -> some View {
         HStack(spacing: 7) {
-            Text("\(i + 1)")
-                .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
-                .foregroundStyle(i == 0 ? vm.glowColor : Color.white.opacity(0.35))
-                .frame(width: 15, alignment: .trailing)
+            Group {
+                if starting == i {
+                    ProgressView().controlSize(.mini)
+                } else if hovered == i {
+                    Image(systemName: "play.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(vm.glowColor)
+                } else {
+                    Text("\(i + 1)")
+                        .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(i == 0 ? vm.glowColor : Color.white.opacity(0.35))
+                }
+            }
+            .frame(width: 16)
             VStack(alignment: .leading, spacing: 0) {
                 Text(item.title)
                     .font(.system(size: 11.5, weight: i == 0 ? .bold : .semibold, design: .rounded))
@@ -69,7 +88,23 @@ struct UpNextView: View {
                 .foregroundStyle(Color.white.opacity(0.4))
                 .fixedSize()
         }
-        .help("\(item.title) — \(item.artist)")
+        .padding(.vertical, 2)
+        .padding(.trailing, 4)
+        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.white.opacity(hovered == i ? 0.08 : 0)))
+        .contentShape(Rectangle())
+    }
+
+    private func play(_ item: WebPlayerControl.Queue.Item, at index: Int) {
+        starting = index
+        Task {
+            if await WebPlayerControl.play(item, at: index, browser: browser) {
+                // A lista volta a ler-se quando a faixa muda; isto é só para não ficar à espera para sempre.
+                try? await Task.sleep(for: .seconds(4))
+            } else {
+                await load()
+            }
+            starting = nil
+        }
     }
 
     private func message(_ text: String) -> some View {
@@ -90,7 +125,7 @@ struct UpNextView: View {
                 settled = q.current.localizedCaseInsensitiveContains(snap.title) || snap.title.localizedCaseInsensitiveContains(q.current) && !q.current.isEmpty
             }
             if settled || attempt == 3 {
-                withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { result = r }
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { result = r; starting = nil }
                 return
             }
             try? await Task.sleep(for: .milliseconds(600))

@@ -10,7 +10,7 @@ vivo: música com letras, volume, bateria, partilha de ficheiros com o telemóve
 
 | | |
 |---|---|
-| 🎵 **Música** | Capa, controlos e **letras sincronizadas** (Apple Music, Spotify, YouTube Music no browser…). Próximas músicas da fila (YouTube Music). Várias fontes ao mesmo tempo. |
+| 🎵 **Música** | Capa, controlos e **letras sincronizadas** (Apple Music, Spotify, YouTube Music no browser…). Próximas músicas da fila, com um clique para as tocar (YouTube Music). Várias fontes ao mesmo tempo. |
 | 🔊 **Volume e saída de som** | Volume do Mac e de cada app, escolha da saída, avisos de volume/brilho no próprio notch. |
 | 🎧 **Fones** | Nome, Emparelhar/Ligar e bateria L/C/R. |
 | 📤 **Prateleira** | Arrasta ficheiros para o notch; AirDrop e **envio para o Android na mesma rede**. |

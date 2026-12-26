@@ -87,7 +87,7 @@ enum WebPlayerControl {
     // MARK: Próximas músicas
 
     struct Queue: Decodable, Equatable, Sendable {
-        struct Item: Decodable, Equatable, Sendable { var title: String; var artist: String; var time: String }
+        struct Item: Codable, Equatable, Sendable { var title: String; var artist: String; var time: String }
         /// Título da faixa que a página tem como atual.
         var current: String
         var next: [Item]
@@ -113,13 +113,26 @@ enum WebPlayerControl {
         }
     }
 
+    /// Põe a tocar uma música da fila (`index` conta a partir da que vem a seguir), carregando no botão dela na página.
+    /// Se a fila mudou entretanto, procura-a pelo nome; nunca toca outra no lugar dela.
+    static func play(_ item: Queue.Item, at index: Int, browser: String) async -> Bool {
+        guard let data = try? JSONEncoder().encode([item.title, item.artist]), let wanted = String(data: data, encoding: .utf8) else { return false }
+        let js = playJS.replacingOccurrences(of: "__INDEX__", with: "\(index)").replacingOccurrences(of: "__WANTED__", with: wanted)
+        return await withCheckedContinuation { cont in
+            queue.async {
+                let out = (try? runInYouTubeMusic(browser, js)) ?? nil
+                notchLog("fila: tocar a \(index + 1).ª — \(out ?? "sem resposta")")
+                cont.resume(returning: out == "ok")
+            }
+        }
+    }
+
     /// Cada linha da fila pode trazer duas versões da mesma faixa (música e vídeo): conta uma só vez,
     /// com a versão que estiver à vista.
-    private static let queueJS = #"""
-(function(){
-var q=document.querySelector('ytmusic-player-queue');if(!q)return JSON.stringify({current:'',next:[],remaining:0});
+    private static let rowsJS = #"""
+var q=document.querySelector('ytmusic-player-queue');
 var rows=[],seen=new Map();
-q.querySelectorAll('ytmusic-player-queue-item').forEach(function(e){
+if(q)q.querySelectorAll('ytmusic-player-queue-item').forEach(function(e){
 var r=e.closest('ytmusic-playlist-panel-video-wrapper-renderer')||e;
 if(!seen.has(r)){seen.set(r,[]);rows.push(seen.get(r));}seen.get(r).push(e);});
 function sel(l){return l.find(function(e){return e.hasAttribute('selected')});}
@@ -127,9 +140,24 @@ function txt(e,s){var x=e.querySelector(s);return x?x.textContent.replace(/\s+/g
 function pick(l){return sel(l)||l.find(function(e){return getComputedStyle(e.parentElement).display!=='none'})||l[0];}
 function item(l){var e=pick(l);return{title:txt(e,'.song-title'),artist:txt(e,'.byline'),time:txt(e,'.duration')};}
 var at=rows.findIndex(function(l){return !!sel(l)});
+"""#
+
+    private static let queueJS = "(function(){" + rowsJS + #"""
+
 if(at<0)return JSON.stringify({current:'',next:[],remaining:0});
 var rest=rows.slice(at+1);
 return JSON.stringify({current:item(rows[at]).title,next:rest.slice(0,30).map(item),remaining:rest.length});
+})()
+"""#
+
+    private static let playJS = "(function(){" + rowsJS + #"""
+
+if(at<0)return 'sem fila';
+var want=__WANTED__,rest=rows.slice(at+1);
+function same(l){var i=l&&item(l);return !!i&&i.title===want[0]&&i.artist===want[1];}
+var l=same(rest[__INDEX__])?rest[__INDEX__]:rest.find(same);if(!l)return 'a fila mudou';
+var b=pick(l).querySelector('#play-button');if(!b)return 'sem botão';
+b.click();return 'ok';
 })()
 """#
 
