@@ -87,12 +87,13 @@ enum WebPlayerControl {
     // MARK: Próximas músicas
 
     struct Queue: Decodable, Equatable, Sendable {
-        struct Item: Codable, Equatable, Sendable { var title: String; var artist: String; var time: String }
+        enum Part: String, Codable, Sendable { case playlist, again, suggested }
+        struct Item: Codable, Equatable, Sendable { var title: String; var artist: String; var time: String; var part: Part }
         /// Título da faixa que a página tem como atual.
         var current: String
+        /// NONE, ALL ou ONE.
+        var `repeat`: String
         var next: [Item]
-        /// Quantas faltam ao todo (`next` só traz as primeiras).
-        var remaining: Int
     }
 
     enum QueueResult: Equatable, Sendable { case ok(Queue), noPage, failed(String) }
@@ -139,24 +140,34 @@ function sel(l){return l.find(function(e){return e.hasAttribute('selected')});}
 function txt(e,s){var x=e.querySelector(s);return x?x.textContent.replace(/\s+/g,' ').trim():'';}
 function pick(l){return sel(l)||l.find(function(e){return getComputedStyle(e.parentElement).display!=='none'})||l[0];}
 function item(l){var e=pick(l);return{title:txt(e,'.song-title'),artist:txt(e,'.byline'),time:txt(e,'.duration')};}
-var at=rows.findIndex(function(l){return !!sel(l)});
+var bar=document.querySelector('ytmusic-player-bar'),repeat=(bar&&bar.getAttribute('repeat-mode'))||'NONE';
+function auto(l){return !!l[0].closest('#automix-contents');}
+function shown(l){var c=l[0].closest('#automix-contents');return !c||getComputedStyle(c).display!=='none';}
+var at=rows.findIndex(function(l){return !!sel(l)}),up=[];
+function add(list,part){list.forEach(function(l){up.push({row:l,part:part})});}
+if(at>=0){
+var rest=rows.slice(at+1).filter(shown);
+add(rest.filter(function(l){return !auto(l)}).slice(0,200),'playlist');
+if(repeat==='ALL'&&!auto(rows[at]))add(rows.slice(0,at+1).slice(0,200),'again');
+else add(rest.filter(auto).slice(0,30),'suggested');
+}
 """#
 
+    /// `up` são as próximas pela ordem em que vão tocar: o resto da playlist e, a seguir, a playlist outra vez
+    /// (a repetir tudo) ou as sugestões do YouTube Music, que só tocam quando ela acaba.
     private static let queueJS = "(function(){" + rowsJS + #"""
 
-if(at<0)return JSON.stringify({current:'',next:[],remaining:0});
-var rest=rows.slice(at+1);
-return JSON.stringify({current:item(rows[at]).title,next:rest.slice(0,30).map(item),remaining:rest.length});
+return JSON.stringify({current:at<0?'':item(rows[at]).title,repeat:repeat,next:up.map(function(u){var i=item(u.row);i.part=u.part;return i;})});
 })()
 """#
 
     private static let playJS = "(function(){" + rowsJS + #"""
 
 if(at<0)return 'sem fila';
-var want=__WANTED__,rest=rows.slice(at+1);
-function same(l){var i=l&&item(l);return !!i&&i.title===want[0]&&i.artist===want[1];}
-var l=same(rest[__INDEX__])?rest[__INDEX__]:rest.find(same);if(!l)return 'a fila mudou';
-var b=pick(l).querySelector('#play-button');if(!b)return 'sem botão';
+var want=__WANTED__;
+function same(u){var i=u&&item(u.row);return !!i&&i.title===want[0]&&i.artist===want[1];}
+var u=same(up[__INDEX__])?up[__INDEX__]:up.find(same);if(!u)return 'a fila mudou';
+var b=pick(u.row).querySelector('#play-button');if(!b)return 'sem botão';
 b.click();return 'ok';
 })()
 """#
