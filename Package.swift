@@ -33,6 +33,9 @@ let package = Package(
         // Partilha de ficheiros Mac ↔ telemóvel na rede local (mesmo protocolo do Android).
         .target(name: "NotchLumeShare", path: "Sources/NotchLumeShare"),
         .testTarget(name: "NotchLumeShareTests", dependencies: ["NotchLumeShare"], path: "Tests/NotchLumeShareTests"),
+        // Links de seguimento no site de cada transportadora.
+        .target(name: "NotchLumeParcels", path: "Sources/NotchLumeParcels"),
+        .testTarget(name: "NotchLumeParcelsTests", dependencies: ["NotchLumeParcels"], path: "Tests/NotchLumeParcelsTests"),
         // Reconhecimento facial (antiga FaceNotch): motor (câmara, Vision, liveness) e módulo.
         .target(name: "FaceLoginCore", path: "Sources/FaceLoginCore"),
         .testTarget(name: "FaceLoginCoreTests", dependencies: ["FaceLoginCore"], path: "Tests/FaceLoginCoreTests"),
@@ -40,7 +43,7 @@ let package = Package(
         .testTarget(name: "NotchLumeFaceTests", dependencies: ["NotchLumeFace"], path: "Tests/NotchLumeFaceTests"),
         .executableTarget(
             name: "NotchLume",
-            dependencies: ["NotchLumeBuds", "NotchLumeShare", "NotchLumeFace"],
+            dependencies: ["NotchLumeBuds", "NotchLumeShare", "NotchLumeFace", "NotchLumeParcels"],
             path: "Sources/NotchLume",
             linkerSettings: [
                 .linkedFramework("AppKit"),

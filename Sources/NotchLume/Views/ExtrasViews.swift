@@ -225,7 +225,7 @@ private struct ParcelRow: View {
                 if hovering || expanded {
                     CarrierMenu(selected: parcel.carrierKey, compact: true, onPick: { parcels.setCarrier(parcel, to: $0) },
                                 onOther: onOther)
-                    GlyphButton(symbol: "safari", size: 10, help: "Abrir no browser") { parcels.open(parcel) }
+                    GlyphButton(symbol: "safari", size: 10, help: parcels.openHelp(parcel)) { parcels.open(parcel) }
                     GlyphButton(symbol: "trash", size: 10, help: "Remover") { parcels.remove(parcel) }
                 }
                 Image(systemName: "chevron.down")

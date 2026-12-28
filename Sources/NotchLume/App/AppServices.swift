@@ -100,6 +100,9 @@ final class AppServices {
                     : "YouTube Music não respondeu: \(message)"
             self?.toasts.show(.init(symbol: "exclamationmark.triangle.fill", text: text, detail: "", tint: .orange), seconds: 8)
         }
+        parcels.onCodeCopied = { [weak self] _ in
+            self?.toasts.show(.init(symbol: "doc.on.clipboard", text: "Código copiado: cola-o no site", detail: "", tint: .white), seconds: 6)
+        }
         parcels.onStatusChange = { [weak self] p in
             let (label, symbol, tint) = ParcelTracker.describe(p.status)
             notchLog("encomendas: \(p.name) → \(p.status)")

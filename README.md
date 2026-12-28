@@ -73,6 +73,7 @@ Podes guardar códigos e abrir o seguimento no navegador sem configurar uma chav
 2. Em **Settings**, copia a **Security Key**. Consulta o [guia oficial](https://plus.17track.net/docs/guides/authentication) para saberes como gerir a chave e a quota.
 3. No notch, abre **Encomendas** pelo ícone da caixa. Cola a chave no campo **A tua chave 17TRACK** e escolhe **Guardar**. Também podes usar **Energia → Definições → Módulos → Encomendas a caminho**.
 4. Adiciona o código de seguimento com **+**. A app envia o código e a transportadora, quando indicada, ao 17TRACK. As consultas usam a quota da tua conta. A primeira atualização pode demorar.
+5. O botão **Localizar** (a bússola, ao passar o rato na encomenda) abre a encomenda no site da própria transportadora. Quando esse site não aceita o código no link, a app copia-o para o colares. Só vai ao 17TRACK se não souber qual é a transportadora.
 
 A chave fica no Porta-chaves do Mac. Usa **Substituir** para mudar de chave ou **Remover** para parar as consultas automáticas. A remoção local mantém os códigos e não revoga a chave no 17TRACK. Se o serviço recusar um pedido, confirma a chave e a quota no painel. Nunca coloques a chave no site de demonstração, em capturas ou no repositório.
 

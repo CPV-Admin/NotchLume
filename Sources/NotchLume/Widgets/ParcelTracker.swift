@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import NotchLumeParcels
 import SwiftUI
 
 /// Encomendas a caminho: guarda os códigos de seguimento, adivinha a transportadora
@@ -62,6 +63,8 @@ final class ParcelTracker: ObservableObject {
 
     @Published private(set) var allCarriers: [CarrierInfo] = []
     private static var allCarrierNames: [Int: String] = [:]
+    /// Site oficial de cada transportadora, da mesma lista.
+    private static var allCarrierSites: [Int: String] = [:]
 
     private static var carriersCache: URL {
         let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("NotchLume", isDirectory: true)
@@ -70,27 +73,33 @@ final class ParcelTracker: ObservableObject {
     }
 
     func loadAllCarriers() {
+        Task { await fetchAllCarriers() }
+    }
+
+    private func fetchAllCarriers() async {
         guard allCarriers.isEmpty else { return }
-        Task {
-            let cache = Self.carriersCache
-            var data = try? Data(contentsOf: cache)
-            let age = (try? cache.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate).map { Date().timeIntervalSince($0) } ?? .infinity
-            if data == nil || age > 30 * 86400,
-               let url = URL(string: "https://res.17track.net/asset/carrier/info/apicarrier.all.json"),
-               let (fresh, _) = try? await URLSession.shared.data(from: url) {
-                data = fresh
-                try? fresh.write(to: cache)
-            }
-            guard let data, let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return }
-            let parsed = list.compactMap { d -> CarrierInfo? in
-                guard let key = (d["key"] as? NSNumber)?.intValue, let name = d["_name"] as? String else { return nil }
-                return CarrierInfo(key: key, name: name, country: d["_country_iso"] as? String ?? "")
-            }
-            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-            Self.allCarrierNames = Dictionary(parsed.map { ($0.key, $0.name) }, uniquingKeysWith: { a, _ in a })
-            allCarriers = parsed
-            notchLog("encomendas: \(parsed.count) transportadoras na lista")
+        let cache = Self.carriersCache
+        var data = try? Data(contentsOf: cache)
+        let age = (try? cache.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate).map { Date().timeIntervalSince($0) } ?? .infinity
+        if data == nil || age > 30 * 86400,
+           let url = URL(string: "https://res.17track.net/asset/carrier/info/apicarrier.all.json"),
+           let (fresh, _) = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 8)) {
+            data = fresh
+            try? fresh.write(to: cache)
         }
+        guard let data, let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return }
+        let parsed = list.compactMap { d -> CarrierInfo? in
+            guard let key = (d["key"] as? NSNumber)?.intValue, let name = d["_name"] as? String else { return nil }
+            return CarrierInfo(key: key, name: name, country: d["_country_iso"] as? String ?? "")
+        }
+        .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        Self.allCarrierNames = Dictionary(parsed.map { ($0.key, $0.name) }, uniquingKeysWith: { a, _ in a })
+        Self.allCarrierSites = Dictionary(list.compactMap { d in
+            guard let key = (d["key"] as? NSNumber)?.intValue, let site = d["_url"] as? String else { return nil }
+            return (key, site)
+        }, uniquingKeysWith: { a, _ in a })
+        allCarriers = parsed
+        notchLog("encomendas: \(parsed.count) transportadoras na lista")
     }
 
     /// Nome a mostrar: o que o 17TRACK detetou/escolheste, ou o palpite pelo formato do código.
@@ -108,6 +117,8 @@ final class ParcelTracker: ObservableObject {
     @Published private(set) var updatingKey = false
     @Published private(set) var trackingError: String?
     var onStatusChange: ((Parcel) -> Void)?
+    /// O site da transportadora não aceita o código no link: ficou copiado para colar.
+    var onCodeCopied: ((Parcel) -> Void)?
 
     init() {
         if let data = UserDefaults.standard.data(forKey: key),
@@ -202,13 +213,36 @@ final class ParcelTracker: ObservableObject {
         save()
     }
 
+    private func destination(for p: Parcel) -> CarrierLinks.Destination {
+        return CarrierLinks.destination(code: p.code, carrierKey: p.carrierKey, officialSite: p.carrierKey.flatMap { Self.allCarrierSites[$0] })
+    }
+
+    /// Texto do botão «Localizar», conforme o sítio que vai abrir.
+    func openHelp(_ p: Parcel) -> String {
+        if case .fallback = destination(for: p), p.carrierKey == nil { return "Localizar no 17TRACK" }
+        return "Localizar no site da transportadora (\(Self.carrierLabel(p)))"
+    }
+
+    /// Abre a encomenda no site da transportadora; só vai ao 17TRACK quando não se sabe qual é.
     func open(_ p: Parcel) {
-        let url: URL?
-        switch Self.carrier(for: p.code) {
-        case "CTT": url = URL(string: "https://appserver.ctt.pt/CustomerArea/PublicArea_Detail?ObjectCodeInput=\(p.code)&SearchInput=\(p.code)")
-        default: url = URL(string: "https://t.17track.net/pt#nums=\(p.code)")
+        if case .fallback = destination(for: p), p.carrierKey != nil, allCarriers.isEmpty {
+            // Transportadora menos comum: o site oficial vem na lista completa.
+            Task {
+                await fetchAllCarriers()
+                go(to: destination(for: p), p)
+            }
+        } else {
+            go(to: destination(for: p), p)
         }
-        if let url { NSWorkspace.shared.open(url) }
+    }
+
+    private func go(to destination: CarrierLinks.Destination, _ p: Parcel) {
+        if case .site = destination {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(p.code, forType: .string)
+            onCodeCopied?(p)
+        }
+        NSWorkspace.shared.open(destination.url)
     }
 
     private func save() {
