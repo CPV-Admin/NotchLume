@@ -17,6 +17,7 @@ vivo: música com letras, volume, bateria, partilha de ficheiros com o telemóve
 | 🙂 **Rosto** *(módulo)* | Desbloqueia apps, o ecrã e o `sudo` com o rosto, com prova de vida. Tudo local. |
 | ☀️ **Hoje** | Relógio, tempo, calendário, bateria do Mac e dos acessórios. |
 | ⏱️ **Foco** | Pomodoro, cronómetro com voltas, notas rápidas, gravação de ecrã, encomendas a caminho. |
+| 📊 **Monitor do Sistema** | Janela própria com CPU por núcleo, memória e swap, rede, discos e processos agrupados por app, com pesquisa. Abre em Sistema › MONITOR. Tudo lido no Mac, nada é enviado. |
 | 🖥️ **Vários monitores** | O notch também nos monitores externos, com uma barra preta no topo como a do Mac, também com apps em ecrã inteiro (em Definições › Aparência). |
 
 Cada módulo liga e desliga nas Definições. O que está desligado não corre.

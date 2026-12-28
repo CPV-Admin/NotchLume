@@ -1,3 +1,4 @@
+import NotchLumeMonitor
 import SwiftUI
 
 /// Separador Sistema: CPU, RAM, GPU e NPU em % e os discos (o do Mac e os externos ligados).
@@ -33,6 +34,24 @@ struct SystemView: View {
                     if settings.moduleAppUsage {
                         pageButton("APPS HOJE", symbol: "chart.bar.fill", on: showApps) { showApps = true }
                     }
+                    Spacer(minLength: 0)
+                    // Abre o Monitor do Sistema (janela própria: processos, gráficos, rede…).
+                    Button { MonitorWindowController.shared.show() } label: {
+                        // Com pouco espaço (painel estreito) fica só o ícone, em vez de partir o texto em duas linhas.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 5) {
+                                Text("MONITOR").font(.system(size: 10, weight: .heavy, design: .rounded)).tracking(1.5)
+                                Image(systemName: "arrow.up.forward.app").font(.system(size: 10, weight: .bold))
+                            }
+                            Image(systemName: "arrow.up.forward.app").font(.system(size: 11, weight: .bold))
+                        }
+                        .lineLimit(1)
+                        .fixedSize()
+                        .foregroundStyle(Color.white.opacity(0.6))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Abrir o Monitor do Sistema: processos, CPU por núcleo, memória, rede…")
                 }
                 if showApps && settings.moduleAppUsage {
                     AppUsageColumn()
@@ -58,7 +77,7 @@ struct SystemView: View {
         Button { withAnimation(.easeInOut(duration: 0.2)) { action() } } label: {
             HStack(spacing: 6) {
                 Image(systemName: symbol).font(.system(size: 10, weight: .bold))
-                Text(title).font(.system(size: 10, weight: .heavy, design: .rounded)).tracking(1.5)
+                Text(title).font(.system(size: 10, weight: .heavy, design: .rounded)).tracking(1.5).lineLimit(1).fixedSize()
             }
             .foregroundStyle(Color.white.opacity(on ? 0.85 : 0.3))
             .contentShape(Rectangle())

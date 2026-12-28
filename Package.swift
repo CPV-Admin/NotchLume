@@ -36,6 +36,13 @@ let package = Package(
         // Links de seguimento no site de cada transportadora.
         .target(name: "NotchLumeParcels", path: "Sources/NotchLumeParcels"),
         .testTarget(name: "NotchLumeParcelsTests", dependencies: ["NotchLumeParcels"], path: "Tests/NotchLumeParcelsTests"),
+        // Monitor de sistema avançado (CPU, memória, swap, discos, rede, processos) e a janela do módulo.
+        .target(
+            name: "NotchLumeMonitor",
+            path: "Sources/NotchLumeMonitor",
+            linkerSettings: [.linkedFramework("AppKit"), .linkedFramework("SwiftUI"), .linkedFramework("Charts")]
+        ),
+        .testTarget(name: "NotchLumeMonitorTests", dependencies: ["NotchLumeMonitor"], path: "Tests/NotchLumeMonitorTests"),
         // Reconhecimento facial (antiga FaceNotch): motor (câmara, Vision, liveness) e módulo.
         .target(name: "FaceLoginCore", path: "Sources/FaceLoginCore"),
         .testTarget(name: "FaceLoginCoreTests", dependencies: ["FaceLoginCore"], path: "Tests/FaceLoginCoreTests"),
@@ -43,7 +50,7 @@ let package = Package(
         .testTarget(name: "NotchLumeFaceTests", dependencies: ["NotchLumeFace"], path: "Tests/NotchLumeFaceTests"),
         .executableTarget(
             name: "NotchLume",
-            dependencies: ["NotchLumeBuds", "NotchLumeShare", "NotchLumeFace", "NotchLumeParcels"],
+            dependencies: ["NotchLumeBuds", "NotchLumeShare", "NotchLumeFace", "NotchLumeMonitor", "NotchLumeParcels"],
             path: "Sources/NotchLume",
             linkerSettings: [
                 .linkedFramework("AppKit"),
