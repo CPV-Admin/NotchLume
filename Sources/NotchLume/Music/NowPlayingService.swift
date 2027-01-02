@@ -212,12 +212,25 @@ final class NowPlayingService: ObservableObject {
             guard let self, let newBackend, self.backend === newBackend else { return }
             if self.settings.mediaSource == .automatic && newBackend is MediaRemoteAdapterBackend {
                 self.statusMessage = "\(message) A usar AppleScript para Música e Spotify."
+                self.apply([], active: nil)
                 self.use(self.makeAppleScriptBackend())
+                self.retryMediaRemoteLater()
             } else {
                 self.statusMessage = message
             }
         }
         newBackend.start()
+    }
+
+    /// A alternativa por AppleScript não vê os browsers: volta a experimentar a ponte ao fim de 10 min.
+    private func retryMediaRemoteLater() {
+        let fallback = backend
+        DispatchQueue.main.asyncAfter(deadline: .now() + 600) { [weak self] in
+            guard let self, self.running, let fallback, self.backend === fallback,
+                  self.settings.mediaSource == .automatic else { return }
+            self.statusMessage = nil
+            self.use(MediaRemoteAdapterBackend())
+        }
     }
 
     private func apply(_ list: [NowPlayingSnapshot], active: String?) {

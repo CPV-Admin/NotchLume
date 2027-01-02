@@ -19,6 +19,7 @@
 
 #import <Foundation/Foundation.h>
 #import <dlfcn.h>
+#import <math.h>
 #import <stdio.h>
 #import <unistd.h>
 #import "NotchLumeMediaBridge.h"
@@ -74,7 +75,13 @@ static NSMutableData *sStdinBuffer;
 static void scheduleRefresh(void);
 
 static void emit(NSDictionary *payload) {
-    NSData *json = [NSJSONSerialization dataWithJSONObject:payload options:0 error:nil];
+    NSData *json = nil;
+    // O JSON não aceita alguns valores e avisa com uma exceção: perde-se a mensagem, nunca o processo.
+    @try {
+        json = [NSJSONSerialization dataWithJSONObject:payload options:0 error:nil];
+    } @catch (NSException *exception) {
+        json = nil;
+    }
     if (json == nil) return;
     fwrite(json.bytes, 1, json.length, stdout);
     fputc('\n', stdout);
@@ -93,8 +100,9 @@ static id jsonString(id value) {
     return [value description];
 }
 
+/// Emissões em direto e separadores privados do browser dão durações infinitas, que o JSON não aceita.
 static NSNumber *jsonNumber(id value, double fallback) {
-    if ([value isKindOfClass:[NSNumber class]]) return value;
+    if ([value isKindOfClass:[NSNumber class]] && isfinite([value doubleValue])) return value;
     return @(fallback);
 }
 
@@ -126,7 +134,8 @@ static NSMutableDictionary *entryFrom(NSString *sourceID, NSDictionary *info, BO
     e[@"duration"] = jsonNumber(info[kDuration], 0);
     e[@"elapsed"] = jsonNumber(info[kElapsed], 0);
     e[@"rate"] = jsonNumber(info[kRate], playing ? 1 : 0);
-    e[@"timestamp"] = @([ts isKindOfClass:[NSDate class]] ? ts.timeIntervalSince1970 : [NSDate date].timeIntervalSince1970);
+    BOOL validDate = [ts isKindOfClass:[NSDate class]] && isfinite(ts.timeIntervalSince1970);
+    e[@"timestamp"] = @(validDate ? ts.timeIntervalSince1970 : [NSDate date].timeIntervalSince1970);
     e[@"playing"] = @(playing);
     e[@"shuffle"] = jsonNumber(info[kShuffle], 0);
     e[@"repeat"] = jsonNumber(info[kRepeat], 0);

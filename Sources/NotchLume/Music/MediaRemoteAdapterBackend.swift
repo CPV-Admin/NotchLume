@@ -102,13 +102,24 @@ final class MediaRemoteAdapterBackend: MediaBackend {
         stdinHandle = nil
         guard !stopping else { return }
         let livedLong = Date().timeIntervalSince(startedAt) > 15
+        notchLog("música: a ponte terminou (código \(status), \(crashed ? "rebentou" : "saiu"), modo \(singleMode ? "uma fonte" : "várias"), \(restarts) reinícios)")
+        // Sem ponte não se sabe o que está a tocar: não deixa a última faixa congelada no notch.
+        onSources?([], nil)
+        if livedLong {
+            // Trabalhou bem até aqui: recomeça a contagem e volta a tentar com várias fontes.
+            restarts = 0
+            multiCrashes = 0
+            singleMode = false
+        }
         if crashed && !singleMode && !livedLong {
             multiCrashes += 1
             if multiCrashes >= 2 { singleMode = true }
         }
-        if receivedReady && (livedLong || restarts < 4) {
+        if receivedReady && restarts < 7 {
+            // 1, 2, 4, 8… até 60 s entre tentativas.
+            let delay = min(60, pow(2, Double(restarts)))
             restarts += 1
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 guard let self, !self.stopping else { return }
                 self.launch(library: library)
             }
