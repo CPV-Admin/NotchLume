@@ -43,6 +43,11 @@ let package = Package(
             linkerSettings: [.linkedFramework("AppKit"), .linkedFramework("SwiftUI"), .linkedFramework("Charts")]
         ),
         .testTarget(name: "NotchLumeMonitorTests", dependencies: ["NotchLumeMonitor"], path: "Tests/NotchLumeMonitorTests"),
+        // Anel de ferramentas: conversões de ficheiros e lista de ações, sem UI.
+        .target(name: "NotchLumeRing", path: "Sources/NotchLumeRing"),
+        .testTarget(name: "NotchLumeRingTests", dependencies: ["NotchLumeRing"], path: "Tests/NotchLumeRingTests"),
+        // Única ligação à parte privada do macOS 27 que recolhe os ícones da barra de menus.
+        .target(name: "NotchLumeMenuBarShim", path: "Sources/NotchLumeMenuBarShim", cSettings: [.unsafeFlags(["-fobjc-arc"])]),
         // Reconhecimento facial (antiga FaceNotch): motor (câmara, Vision, liveness) e módulo.
         .target(name: "FaceLoginCore", path: "Sources/FaceLoginCore"),
         .testTarget(name: "FaceLoginCoreTests", dependencies: ["FaceLoginCore"], path: "Tests/FaceLoginCoreTests"),
@@ -50,7 +55,7 @@ let package = Package(
         .testTarget(name: "NotchLumeFaceTests", dependencies: ["NotchLumeFace"], path: "Tests/NotchLumeFaceTests"),
         .executableTarget(
             name: "NotchLume",
-            dependencies: ["NotchLumeBuds", "NotchLumeShare", "NotchLumeFace", "NotchLumeMonitor", "NotchLumeParcels"],
+            dependencies: ["NotchLumeBuds", "NotchLumeShare", "NotchLumeFace", "NotchLumeMonitor", "NotchLumeParcels", "NotchLumeRing", "NotchLumeMenuBarShim"],
             path: "Sources/NotchLume",
             linkerSettings: [
                 .linkedFramework("AppKit"),

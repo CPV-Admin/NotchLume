@@ -254,7 +254,8 @@ final class NotchController {
     }
 
     private var isDraggingFiles: Bool {
-        guard NSEvent.pressedMouseButtons & 1 != 0 else { return false }
+        // Com o anel aberto, o ficheiro é para ele.
+        guard NSEvent.pressedMouseButtons & 1 != 0, !RingController.shared.isOpen else { return false }
         let pb = NSPasteboard(name: .drag)
         guard pb.changeCount != dragBaseline else { return false }
         return pb.types?.contains(.fileURL) ?? false

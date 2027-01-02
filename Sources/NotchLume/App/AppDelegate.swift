@@ -49,6 +49,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.onOpenSettings = { [weak settingsWindow] in settingsWindow?.show() }
         controller.onQuit = { NSApp.terminate(nil) }
         self.notchController = controller
+        RingController.shared.openSettings = { [weak controller] in controller?.viewModel.showSettingsPanel() }
+        MenuBarHider.shared.openSettings = { [weak controller] in controller?.viewModel.showSettingsPanel(tab: .appearance) }
         controller.start()
         ExtraDisplays.shared.start(services: services, primary: controller,
                                    onOpenSettings: controller.onOpenSettings, onQuit: controller.onQuit)
@@ -114,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // Teste dos controlos em ecrã inteiro sem mexer nas janelas.
                 services?.fullscreen.simulateUntil = Date().addingTimeInterval(8)
                 services?.fullscreen.check()
+            case "icones": MenuBarHider.shared.toggle()
             case "captura": services?.recorder.screenshotRegion()
             case "gravar":
                 if tabName == "zona" { services?.recorder.recordRegion() } else { services?.recorder.recordScreen() }

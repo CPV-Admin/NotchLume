@@ -48,6 +48,11 @@ final class AppServices {
 
     func start() {
         nowPlaying.start()
+        MenuBarHider.shared.onProblem = { [weak self] text in
+            self?.toasts.show(.init(symbol: "menubar.rectangle", text: text, detail: "", tint: .orange), seconds: 7)
+        }
+        MenuBarHider.shared.start()
+        RingController.shared.start(services: self)
         buds.isEnabled = { [settings] in settings.moduleBuds }
         buds.canShow = { [weak self] in self?.canShowHUD() ?? true }
         buds.start()
@@ -147,6 +152,7 @@ final class AppServices {
     }
 
     func stop() {
+        MenuBarHider.shared.stop()
         share.stop()
         face.stop()
         nowPlaying.stop()

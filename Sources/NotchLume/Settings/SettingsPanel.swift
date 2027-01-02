@@ -68,6 +68,7 @@ struct SettingsPanel: View {
         case .general: GeneralPane()
         case .appearance: AppearancePane()
         case .modules: ModulesPane()
+        case .ring: RingPane()
         case .about: AboutPane()
         }
     }
@@ -214,6 +215,7 @@ private struct AppearancePane: View {
                     }
                 }
             }
+            MenuBarGroup()
             HStack { SButton(title: "Repor aparência", symbol: "arrow.counterclockwise") { settings.resetAppearance() }; Spacer() }
         }
     }
