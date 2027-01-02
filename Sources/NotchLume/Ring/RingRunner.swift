@@ -75,7 +75,9 @@ enum RingRunner {
         case "macSettings":
             if let url = URL(string: action.value.isEmpty ? "x-apple.systempreferences:" : action.value) { NSWorkspace.shared.open(url) }
         case "appSettings": openSettings?()
-        case "menuBar": MenuBarHider.shared.toggle()
+        case "menuBar":
+            let hider = MenuBarHider.shared
+            hider.isCollapsed && hider.usesDrawer ? hider.openDrawer() : hider.toggle()
         case "screenshot": services.recorder.screenshotRegion()
         case "recordScreen": services.recorder.recordScreen()
         case "recordRegion": services.recorder.recordRegion()

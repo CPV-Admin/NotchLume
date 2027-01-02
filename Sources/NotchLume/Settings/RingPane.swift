@@ -10,7 +10,7 @@ struct MenuBarGroup: View {
     var body: some View {
         SGroup("Ícones da barra de menus") {
             SToggle("Recolher os ícones atrás de uma seta", symbol: "menubar.rectangle",
-                    subtitle: MenuBarHider.isSupported ? "Clica na seta da barra para recolher ou mostrar. Com o botão direito tens mais opções."
+                    subtitle: MenuBarHider.isSupported ? "Clica na seta da barra para os recolher. Com o botão direito tens mais opções."
                                                        : "Precisa do macOS 27.",
                     isOn: $hider.enabled)
                 .disabled(!MenuBarHider.isSupported)
@@ -19,10 +19,16 @@ struct MenuBarGroup: View {
                 SRow(title: hider.isCollapsed ? "Ícones recolhidos" : "Ícones à vista", symbol: hider.isCollapsed ? "eye.slash" : "eye") {
                     SButton(title: hider.isCollapsed ? "Mostrar" : "Recolher") { hider.toggle() }
                 }
+                SToggle("Abrir as apps num menu flutuante", symbol: "square.grid.3x1.below.line.grid.1x2",
+                        subtitle: hider.usesDrawer ? "A seta mostra só as apps abertas. Clica numa para abrir o menu dela." : "A seta volta a mostrar os ícones na barra.",
+                        isOn: $hider.usesDrawer)
                 SToggle("Recolher também os do macOS", symbol: "wifi", subtitle: "Wi-Fi, bateria, relógio e Centro de Controlo.", isOn: $hider.hideSystem)
                 SToggle("Voltar a recolher sozinho", symbol: "timer", isOn: $hider.autoCollapse)
                 ForEach(hider.apps) { app in
-                    SToggle("Manter à vista: \(app.name)", symbol: "pin", isOn: Binding(get: { hider.kept.contains(app.id) }, set: { hider.setKept(app.id, $0) }))
+                    SToggle("Manter à vista: \(app.name)", symbol: "pin",
+                            subtitle: app.canStay ? nil : "O macOS só deixa com apps que estejam na pasta Aplicações do Mac.",
+                            isOn: Binding(get: { app.canStay && hider.kept.contains(app.id) }, set: { hider.setKept(app.id, $0) }))
+                        .disabled(!app.canStay)
                 }
                 SNote("Se o NotchLume fechar, os ícones voltam todos. Enquanto estão recolhidos, o macOS também não mostra o nome da app que usa o microfone ou a câmara (o ponto colorido continua a aparecer).")
             }

@@ -19,7 +19,7 @@ vivo: música com letras, volume, bateria, partilha de ficheiros com o telemóve
 | ⏱️ **Foco** | Pomodoro, cronómetro com voltas, notas rápidas, gravação de ecrã, encomendas a caminho. |
 | 📊 **Monitor do Sistema** | Janela própria com CPU por núcleo, memória e swap, rede, discos e processos agrupados por app, com pesquisa. Abre em Sistema › MONITOR. Tudo lido no Mac, nada é enviado. |
 | ⭕ **Anel de ferramentas** | Arrasta um ficheiro, carrega em ⌥ e larga numa fatia: converter (automático, para o formato que escolheres), comprimir, redimensionar, tirar o fundo, copiar texto, juntar PDF, zip, AirDrop… Sem ficheiro, segura ⌥⌘. Ações e formatos mudam-se em Definições › Anel. Tudo feito no Mac. |
-| 🫥 **Ícones da barra recolhidos** | Uma seta esconde os ícones da barra de menus, e também os do macOS se quiseres. Precisa do macOS 27; liga-se em Definições › Aparência. |
+| 🫥 **Ícones da barra recolhidos** | Uma seta esconde os ícones da barra de menus, e também os do macOS se quiseres. Clica nela para abrir um menu flutuante com as apps. Precisa do macOS 27; liga-se em Definições › Aparência. |
 | 🖥️ **Vários monitores** | O notch também nos monitores externos, com uma barra preta no topo como a do Mac, também com apps em ecrã inteiro (em Definições › Aparência). |
 
 Cada módulo liga e desliga nas Definições. O que está desligado não corre.

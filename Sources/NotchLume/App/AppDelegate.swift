@@ -116,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // Teste dos controlos em ecrã inteiro sem mexer nas janelas.
                 services?.fullscreen.simulateUntil = Date().addingTimeInterval(8)
                 services?.fullscreen.check()
+            case "icones" where tabName == "apps": MenuBarHider.shared.openDrawer()
             case "icones": MenuBarHider.shared.toggle()
             case "captura": services?.recorder.screenshotRegion()
             case "gravar":
